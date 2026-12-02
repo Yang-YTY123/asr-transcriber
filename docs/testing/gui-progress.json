@@ -1,0 +1,258 @@
+{
+  "input": "tests/fixtures/generated/zh_test_3min.mp4",
+  "interval": 4.0,
+  "frames": [
+    {
+      "index": 0,
+      "elapsed": 4.14,
+      "status": "preprocessing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 1,
+      "elapsed": 8.14,
+      "status": "preprocessing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 2,
+      "elapsed": 12.12,
+      "status": "preprocessing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 3,
+      "elapsed": 16.12,
+      "status": "preprocessing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 4,
+      "elapsed": 20.14,
+      "status": "preprocessing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 5,
+      "elapsed": 24.14,
+      "status": "transcribing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 6,
+      "elapsed": 28.12,
+      "status": "transcribing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 7,
+      "elapsed": 32.14,
+      "status": "transcribing",
+      "percent": 5.0,
+      "processed_seconds": 0.0,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 8,
+      "elapsed": 36.14,
+      "status": "transcribing",
+      "percent": 14.3,
+      "processed_seconds": 24.8,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 9,
+      "elapsed": 40.14,
+      "status": "transcribing",
+      "percent": 14.3,
+      "processed_seconds": 24.8,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 10,
+      "elapsed": 44.14,
+      "status": "transcribing",
+      "percent": 24.02,
+      "processed_seconds": 50.7,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 11,
+      "elapsed": 48.14,
+      "status": "transcribing",
+      "percent": 24.02,
+      "processed_seconds": 50.7,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 12,
+      "elapsed": 52.14,
+      "status": "transcribing",
+      "percent": 34.45,
+      "processed_seconds": 78.5,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 13,
+      "elapsed": 56.14,
+      "status": "transcribing",
+      "percent": 44.31,
+      "processed_seconds": 104.8,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 14,
+      "elapsed": 60.12,
+      "status": "transcribing",
+      "percent": 53.16,
+      "processed_seconds": 128.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 15,
+      "elapsed": 64.14,
+      "status": "transcribing",
+      "percent": 53.16,
+      "processed_seconds": 128.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 16,
+      "elapsed": 68.14,
+      "status": "transcribing",
+      "percent": 53.16,
+      "processed_seconds": 128.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 17,
+      "elapsed": 72.14,
+      "status": "transcribing",
+      "percent": 64.42,
+      "processed_seconds": 158.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 18,
+      "elapsed": 76.14,
+      "status": "transcribing",
+      "percent": 64.42,
+      "processed_seconds": 158.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 19,
+      "elapsed": 80.16,
+      "status": "transcribing",
+      "percent": 75.67,
+      "processed_seconds": 188.4,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 20,
+      "elapsed": 84.14,
+      "status": "transcribing",
+      "percent": 84.79,
+      "processed_seconds": 212.7,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 21,
+      "elapsed": 88.39,
+      "status": "transcribing",
+      "percent": 90.0,
+      "processed_seconds": 226.6,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 22,
+      "elapsed": 92.16,
+      "status": "completed",
+      "percent": 100.0,
+      "processed_seconds": 226.6,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 23,
+      "elapsed": 96.16,
+      "status": "completed",
+      "percent": 100.0,
+      "processed_seconds": 226.6,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    },
+    {
+      "index": 24,
+      "elapsed": 100.14,
+      "status": "completed",
+      "percent": 100.0,
+      "processed_seconds": 226.6,
+      "duration_seconds": 226.6,
+      "message": "",
+      "saved": true
+    }
+  ],
+  "passed": true,
+  "source_duration": 226.6
+}
