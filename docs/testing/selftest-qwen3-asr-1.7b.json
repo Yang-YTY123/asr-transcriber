@@ -1,0 +1,94 @@
+{
+  "results": [
+    {
+      "case": "audio",
+      "media": "zh_test_1min.wav",
+      "engine": "qwen3-asr-1.7b",
+      "device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU · FP16",
+      "elapsed_seconds": 31.46,
+      "audio_seconds": 75.86,
+      "rtf": 0.415,
+      "language": "zh",
+      "char_count": 361,
+      "has_srt": true,
+      "aligner": "qwen3-forced-aligner",
+      "estimated_timestamps": false,
+      "progress_monotonic": true,
+      "text": "现在是二零二六年十二月二日，星期三下午两点十五分，请在今天下午三点半把编号为四七二九的文件送到五楼五零三房间。这个项目的预算是一百二十八万元，比去年增长了百分之三十七点五。请大家记住这些容易读错的词：熊、熊猫、饕餮、魑魅魍魉、橘雨、孔总、囫囵吞枣、虚与委夷。下面是一段绕口令：四十四十，十四十四，四十是四十，谁能说准四十十四？四十四，谁来试一试？黑化肥发灰会挥发，灰化肥挥发会发黑。红鲤鱼与绿鲤鱼与驴。中英文混合测试，我们下午两点开一个线上 meeting,讨论 API 的 latency 和 GPU 的 memory 使用情况。请把这份 quarterly report 发给 Mark,deadline 是本周五下午五点。最后再说一遍电话号码：一三八零零一三八零零零，分机号是六六八八。测试到此结束，感谢大家的配合。",
+      "metrics": {
+        "cer": 0.0285,
+        "distance": 9,
+        "reference_chars": 316,
+        "produced_chars": 313,
+        "key_hit": 20,
+        "key_total": 22,
+        "key_missed": [
+          "四是四",
+          "十是十"
+        ],
+        "digit_sequence_match": true
+      },
+      "srt": {
+        "exists": true,
+        "cues": 10,
+        "monotonic": true,
+        "max_cue_duration": 8.0,
+        "last_end": 75.28,
+        "within_duration": true,
+        "preview": "1\n00:00:00,160 --> 00:00:07,840\n现在是二零二六年十二月二日星期三下午两点十五分请在今天下午三点半"
+      },
+      "notes": [],
+      "output_txt": "docs/testing/transcripts\\audio\\zh_test_1min.txt",
+      "output_srt": "docs/testing/transcripts\\audio\\zh_test_1min.srt"
+    },
+    {
+      "case": "video",
+      "media": "zh_test_1min.mp4",
+      "engine": "qwen3-asr-1.7b",
+      "device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU · FP16",
+      "elapsed_seconds": 11.44,
+      "audio_seconds": 77.24,
+      "rtf": 0.148,
+      "language": "zh",
+      "char_count": 361,
+      "has_srt": true,
+      "aligner": "qwen3-forced-aligner",
+      "estimated_timestamps": false,
+      "progress_monotonic": true,
+      "text": "现在是二零二六年十二月二日，星期三下午两点十五分，请在今天下午三点半把编号为四七二九的文件送到五楼五零三房间。这个项目的预算是一百二十八万元，比去年增长了百分之三十七点五。请大家记住这些容易读错的词：熊、熊猫、饕餮、魑魅魍魉、橘雨、孔总、囫囵吞枣、虚与委夷。下面是一段绕口令：四十四十，十四十四，四十是四十，谁能说准四十十四？四十四，谁来试一试？黑化肥发灰会挥发，灰化肥挥发会发黑。红鲤鱼与绿鲤鱼与驴。中英文混合测试，我们下午两点开一个线上 meeting,讨论 API 的 latency 和 GPU 的 memory 使用情况。请把这份 quarterly report 发给 Mark,deadline 是本周五下午五点。最后再说一遍电话号码：一三八零零一三八零零零，分机号是六六八八。测试到此结束，感谢大家的配合。",
+      "metrics": {
+        "cer": 0.0285,
+        "distance": 9,
+        "reference_chars": 316,
+        "produced_chars": 313,
+        "key_hit": 20,
+        "key_total": 22,
+        "key_missed": [
+          "四是四",
+          "十是十"
+        ],
+        "digit_sequence_match": true
+      },
+      "srt": {
+        "exists": true,
+        "cues": 10,
+        "monotonic": true,
+        "max_cue_duration": 8.0,
+        "last_end": 75.28,
+        "within_duration": true,
+        "preview": "1\n00:00:00,160 --> 00:00:07,840\n现在是二零二六年十二月二日星期三下午两点十五分请在今天下午三点半"
+      },
+      "notes": [],
+      "output_txt": "docs/testing/transcripts\\video\\zh_test_1min.txt",
+      "output_srt": "docs/testing/transcripts\\video\\zh_test_1min.srt"
+    }
+  ],
+  "summary": {
+    "passed": true,
+    "mean_cer": 0.0285,
+    "key_hit": 40,
+    "key_total": 44,
+    "srt_ok": true,
+    "progress_ok": true
+  }
+}
