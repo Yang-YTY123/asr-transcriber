@@ -45,7 +45,7 @@ ASR Transcriber 是一个"傻瓜化"的离线转录桌面应用。把 `mp4 / mkv
 
 ## 2 分钟跑起来
 
-1. **拿到代码**：`git clone https://github.com/<your-name>/asr-transcriber.git`，或从
+1. **拿到代码**：`git clone https://github.com/Yang-YTY123/asr-transcriber.git`，或从
    [Releases](../../releases) 下载 `asr-transcriber-0.1.0-source.zip` 解压。
 2. **双击启动**：双击 `启动 ASR Transcriber.bat`（或 `start.bat`）。脚本会自动找 Python 3.12、准备
    `uv` 环境、安装依赖并打开界面；首次启动会弹出环境自检，按提示一键修复即可。

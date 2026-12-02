@@ -48,7 +48,7 @@ If this project helps you, a **Star** helps more people find it.
 
 ## Quick start (2 minutes)
 
-1. **Get the code**: `git clone https://github.com/<your-name>/asr-transcriber.git`, or download
+1. **Get the code**: `git clone https://github.com/Yang-YTY123/asr-transcriber.git`, or download
    `asr-transcriber-0.1.0-source.zip` from [Releases](../../releases) and extract it.
 2. **Double-click** `启动 ASR Transcriber.bat` (or `start.bat`). It locates Python 3.12, prepares `uv`,
    installs the pinned dependencies and opens the app; the first launch shows the self-check wizard.
