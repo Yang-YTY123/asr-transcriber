@@ -317,7 +317,8 @@ class TaskQueue:
                 ProgressEvent(
                     stage=STAGE_EXTRACT,
                     fraction=task.progress,
-                    processed_seconds=0.0,
+                    # 载入对齐器等辅助模型时不能把已处理时长清零，否则界面会闪回 00:00
+                    processed_seconds=task.processed_seconds,
                     total_seconds=task.duration,
                     message=message,
                 ),

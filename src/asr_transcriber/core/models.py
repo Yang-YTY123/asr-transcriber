@@ -81,6 +81,8 @@ class EngineCapabilities:
         native_timestamps: 是否原生输出时间戳；False 时需要"对齐角色"补时间轴。
         supported_languages: 支持的规范化语言代码集合；空元组表示未知/不限。
         max_audio_seconds: 单次调用可接受的音频上限（秒）。``None`` 表示无固定上限。
+        preferred_chunk_seconds: 为获得进度反馈而建议的切片长度（秒）。管道会在
+            音频长于该值时提前切块，使"已处理时长"能按块推进；``None`` 表示不主动切。
         supports_word_timestamps: 原生时间戳是否细到词级。
         is_gpu_accelerated: 当前设备是否使用 GPU（由适配器按运行环境填写）。
         notes: 展示给用户的补充说明。
@@ -92,6 +94,7 @@ class EngineCapabilities:
     native_timestamps: bool
     supported_languages: tuple[str, ...] = ()
     max_audio_seconds: float | None = None
+    preferred_chunk_seconds: float | None = None
     supports_word_timestamps: bool = False
     is_gpu_accelerated: bool = False
     notes: str = ""

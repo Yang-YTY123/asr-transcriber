@@ -74,12 +74,28 @@ def run(
             clip_path = temp_dir / f"chunk_{index:03d}.wav"
             wavio.slice_wav(wav_path, clip_path, chunk.start, chunk.end)
         clip = AudioClip(path=clip_path, offset=chunk.start, duration=chunk.duration)
+        chunk_start = chunk.start
+        chunk_duration = chunk.duration
+        chunk_label = f"正在识别第 {index + 1}/{len(chunks)} 块"
+
+        def forward_progress(
+            seconds: float,
+            message: str = "",
+            _start: float = chunk_start,
+            _duration: float = chunk_duration,
+            _label: str = chunk_label,
+        ) -> None:
+            """把引擎块内进度换算成全局进度（引擎可能按段回调多次）。"""
+            if on_chunk is None:
+                return
+            local = max(0.0, min(float(seconds), _duration))
+            on_chunk(min(total, _start + local), total, message or _label)
 
         result = engine.transcribe(
             clip,
             language,
             want_timestamps=want_timestamps,
-            progress=None,
+            progress=forward_progress,
         )
         for segment in result.segments:
             if segment.text.strip():

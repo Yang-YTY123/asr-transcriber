@@ -231,7 +231,13 @@ class TranscriptionPipeline:
 
     # ---- 阶段实现 --------------------------------------------------------
     def _plan_chunks(self, wav_path: Path, duration: float, caps: EngineCapabilities) -> list[SpeechSpan]:
-        limit = caps.max_audio_seconds
+        """规划识别块。
+
+        除了引擎的硬上限 ``max_audio_seconds``，还会参考 ``preferred_chunk_seconds``：
+        没有流式回调的引擎（如 Qwen3-ASR）用小块才能把真实进度反馈给界面。
+        """
+        limits = [value for value in (caps.max_audio_seconds, caps.preferred_chunk_seconds) if value]
+        limit = min(limits) if limits else None
         if limit is None or duration <= limit:
             return [SpeechSpan(0.0, duration)]
 
