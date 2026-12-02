@@ -5,6 +5,10 @@
 **把音视频拖进来，剩下的交给它。** 一款 Windows 桌面端的本地语音转写工具：支持中英日与中英混说，
 输出带时间轴的 `txt` / `srt`，全程离线，模型可换、框架不改。
 
+> **下载包只有约 1 MB，不是没打包完。** Release 里的压缩包只含源码和启动脚本，体积小、下载快，
+> 网络不好也能先拿到。Python 环境、PyTorch 与模型权重都不在包内：首次双击启动时会自动检测并
+> 安装依赖、下载模型（约 9 GB，仅第一次），全程不需要命令行。
+
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.0-2ea44f.svg)](../../releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
