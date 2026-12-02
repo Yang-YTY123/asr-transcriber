@@ -46,6 +46,13 @@ class HistoryEntry:
         end = self.started_at if self.started_at is not None else (self.finished_at or self.queued_at)
         return max(0.0, end - self.queued_at)
 
+    @property
+    def output_name(self) -> str:
+        """历史列表展示名：优先用输出 txt 的文件名（与磁盘一致），没有则退回源文件名。"""
+        if self.output_txt:
+            return Path(self.output_txt).name
+        return self.file_name
+
     def to_dict(self) -> dict[str, object]:
         return {
             "id": self.id,
