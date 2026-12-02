@@ -1,0 +1,65 @@
+# ---- Python / uv ----------------------------------------------------------
+.venv/
+.venv-test/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# ---- 本地工具链（一键启动脚本会下载到这里，不入库）-----------------------
+.tools/
+*.exe
+*.7z
+*.zip
+
+# ---- 模型权重 / 缓存 ------------------------------------------------------
+models/
+*.safetensors
+*.bin
+*.gguf
+*.onnx
+.cache/
+!assets/*.png
+!assets/*.ico
+
+# ---- 运行产物 -------------------------------------------------------------
+outputs/
+out/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.mp4
+*.mkv
+*.srt
+!tests/fixtures/**/*.srt
+# 自测报告需要随仓库发布（README 与 SELFTEST.md 引用）
+!docs/testing/**/*.txt
+!docs/testing/**/*.srt
+testdata/generated/
+*.log
+logs/
+temp/
+tmp/
+
+# ---- 本地配置 -------------------------------------------------------------
+config.json
+*.local.json
+.env
+.env.*
+!.env.example
+
+# ---- 编辑器 / 系统 --------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
