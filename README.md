@@ -159,6 +159,7 @@ uv run python -m asr_transcriber a.mp4      # CLI
 - 默认 PyPI 镜像：清华 `https://pypi.tuna.tsinghua.edu.cn/simple`
 - `torch` / `torchaudio` 走 PyTorch 官方 `cu128` 索引（Windows 上 RTX 50 系 sm_120 需要）
 - 模型镜像由 `HF_ENDPOINT=https://hf-mirror.com` 控制（可在 GUI 设置或环境变量覆盖）
+- 只想准备环境、不启动界面：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap.ps1 -NoLaunch`（CI/排障用）
 
 ### 只装需要的部分
 
