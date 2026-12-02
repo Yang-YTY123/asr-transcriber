@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies (base + dev, no GPU extras)
         run: uv sync --python 3.12 --default-index https://pypi.org/simple --extra dev
 
+      - name: Install ffmpeg（管道测试需要 ffprobe）
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Ruff lint
         run: uv run ruff check .
 
@@ -63,6 +66,8 @@ jobs:
           version: "latest"
       - name: Sync dependencies
         run: uv sync --python 3.12 --default-index https://pypi.org/simple
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
       - name: CLI help / engine list
         run: |
           uv run python -m asr_transcriber --list-engines
