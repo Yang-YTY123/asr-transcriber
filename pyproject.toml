@@ -1,0 +1,114 @@
+[project]
+name = "asr-transcriber"
+version = "0.1.0"
+description = "拖进来就能转写：一款开箱即用的 Windows 桌面音视频转文字工具（Qwen3-ASR / faster-whisper 双引擎）"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "asr-transcriber contributors" }]
+keywords = ["asr", "speech-to-text", "qwen3-asr", "whisper", "subtitle", "pyside6"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+# 说明：核心运行时只包含 GUI、音频 I/O 与 HuggingFace 下载支持；
+# 每个引擎家族以 extras 形式声明（架构红线 #5），首次使用时按需安装。
+dependencies = [
+  "numpy>=1.26",
+  "PySide6>=6.8,<6.13",
+  "PySide6-Fluent-Widgets>=1.7,<2",
+  "huggingface_hub>=0.30",
+  "packaging>=23.0",
+]
+
+[project.optional-dependencies]
+# ---- 引擎家族 extras -------------------------------------------------------
+qwen = [
+  "qwen-asr>=0.0.6",
+  "torch>=2.7,<2.12",
+  "torchaudio>=2.7,<2.12",
+  "transformers==4.57.6",
+]
+whisper = [
+  "faster-whisper>=1.1,<2",
+  # faster-whisper 1.2.x 的音频解码依赖 av.open(metadata_errors=...)；
+  # PyAV 17+ 移除了该参数，这里锁在 16.x 以保证开箱即用。
+  "av>=12,<17",
+]
+# 辅助模型角色：VAD 切块
+vad = [
+  "silero-vad>=5.1,<7",
+]
+# 对齐角色（Qwen3-ForcedAligner 与 ASR 同包）
+align = [
+  "qwen-asr>=0.0.6",
+  "torch>=2.7,<2.12",
+  "torchaudio>=2.7,<2.12",
+]
+dev = [
+  "pytest>=8.0",
+  "pytest-timeout>=2.3",
+  "ruff>=0.6",
+  "edge-tts>=7.0",
+  "huggingface_hub[cli]>=0.30",
+]
+
+[project.scripts]
+asr-transcriber = "asr_transcriber.app:main"
+asr-transcriber-cli = "asr_transcriber.cli:main"
+
+[project.gui-scripts]
+asr-transcriber-gui = "asr_transcriber.app:main"
+
+[project.urls]
+Homepage = "https://github.com/REPLACE_ME/asr-transcriber"
+Repository = "https://github.com/REPLACE_ME/asr-transcriber"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/asr_transcriber"]
+
+[tool.uv]
+# 国内网络默认走清华镜像；torch 的 CUDA 12.8 轮子走 PyTorch 官方 cu128 索引。
+
+[[tool.uv.index]]
+name = "pypi-tuna"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32'" }]
+torchaudio = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+timeout = 600
+markers = [
+  "gpu: 需要可用的 CUDA GPU 与真实模型的端到端测试",
+  "slow: 耗时较长的测试",
+  "gui: 需要图形环境（默认跳过）",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003", "B008", "SIM105"]
