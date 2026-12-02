@@ -2,7 +2,8 @@
 # 用户双击 start.bat 即可，全程无需安装任何东西（首次会自动准备 Python 环境）。
 param(
     [switch]$Console,
-    [switch]$ForceSync
+    [switch]$ForceSync,
+    [switch]$NoLaunch
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,6 +38,11 @@ function Fail([string]$Text, [string]$Hint = "") {
 }
 
 function Start-App {
+    if ($NoLaunch) {
+        Write-Host ""
+        Write-Host "环境已就绪（-NoLaunch：不启动界面）。" -ForegroundColor Green
+        return
+    }
     if ($Console) {
         Write-Host ""
         Write-Host "以控制台模式启动（关闭窗口即退出）…" -ForegroundColor Cyan
