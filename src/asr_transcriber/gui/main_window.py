@@ -429,7 +429,8 @@ class MainWindow(QMainWindow):
             path = Path(entry.output_txt) if entry.output_txt else None
             if path is None or not path.exists():
                 target_dir = self.config.resolved_output_dir()
-                path = outputs.unique_output_path(target_dir, Path(entry.file_name).stem, ".txt")
+                stem = Path(entry.output_name).stem or Path(entry.file_name).stem
+                path = outputs.unique_output_path(target_dir, stem, ".txt")
                 outputs.write_txt(path, entry.text)
                 entry.output_txt = str(path)
                 self.history.save()
@@ -479,7 +480,7 @@ class MainWindow(QMainWindow):
                 time.strftime("%Y-%m-%d %H:%M", time.localtime(entry.finished_at or entry.queued_at)),
             ]
         )
-        self.preview.show_history(entry.file_name, meta, entry.text)
+        self.preview.show_history(entry.output_name, meta, entry.text)
         exists = bool(entry.output_txt) and Path(entry.output_txt).exists()
         self.preview.set_open_enabled(exists or bool(entry.text))
 
@@ -669,7 +670,7 @@ class MainWindow(QMainWindow):
             self,
             "重命名",
             "新的文件名（含扩展名，与资源管理器一致）：",
-            text=entry.file_name,
+            text=entry.output_name,
         )
         if not ok:
             return

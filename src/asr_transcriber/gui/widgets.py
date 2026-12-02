@@ -849,7 +849,7 @@ class HistoryItem(QFrame):
         icon = make_label(_MEDIA_ICON.get(entry.media_kind, "🎵"), "DropHint")
         icon.setFixedWidth(18)
         icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.name = HistoryNameLabel(entry.file_name)
+        self.name = HistoryNameLabel(entry.output_name)
         self.toggle = QPushButton("展开")
         self.toggle.setObjectName("LinkButton")
         self.toggle.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -872,7 +872,7 @@ class HistoryItem(QFrame):
         self.meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self.meta)
 
-        self.setToolTip(entry.source_path)
+        self.setToolTip(entry.output_txt or entry.source_path)
         QTimer.singleShot(0, self._sync_toggle)
 
     # ---- 点击 / 右键 -----------------------------------------------------
