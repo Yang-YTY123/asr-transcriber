@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -211,6 +213,9 @@ class MainWindow(QMainWindow):
         self.history_sidebar.locateRequested.connect(self._locate_history_entry)
         self.history_sidebar.retryRequested.connect(self._retry_history_entry)
         self.history_sidebar.deleteRequested.connect(self._delete_history_entry)
+        self.history_sidebar.deleteFilesRequested.connect(self._delete_history_files)
+        self.history_sidebar.renameRequested.connect(self._rename_history_entry)
+        self.history_sidebar.clearRequested.connect(self._clear_history)
 
         self.bridge.taskChanged.connect(self._on_task_changed)
         self.bridge.taskProgress.connect(self._on_task_progress)
@@ -521,6 +526,191 @@ class MainWindow(QMainWindow):
             self._refresh_history()
             if self._preview_history is not None and self._preview_history.id == entry_id:
                 self._close_preview()
+            self.statusBar().showMessage(f"已删除历史记录：{entry.file_name}", 5000)
+
+    # ---- 历史：删除文件 / 重命名 / 清空 -----------------------------------
+    def _delete_entry_files(self, entry: HistoryEntry) -> tuple[int, int, int]:
+        """删除一条记录的 txt/srt，返回 (删除数, 缺失数, 失败数)。"""
+        deleted = missing = failed = 0
+        for raw in (entry.output_txt, entry.output_srt):
+            if not raw:
+                continue
+            path = Path(raw)
+            if not path.exists():
+                missing += 1
+                continue
+            try:
+                path.unlink()
+                deleted += 1
+            except OSError as exc:
+                failed += 1
+                log.warning("删除输出文件失败：%s（%s）", path, exc)
+        return deleted, missing, failed
+
+    def _delete_history_files(self, entry_id: str) -> None:
+        entry = self.history.get(entry_id)
+        if entry is None:
+            return
+        targets = "、".join(
+            Path(raw).name for raw in (entry.output_txt, entry.output_srt) if raw
+        ) or "（无输出文件路径）"
+        confirm = QMessageBox.question(
+            self,
+            "删除文件及记录",
+            f"确定删除「{entry.file_name}」及其输出文件吗？\n\n"
+            f"将删除：{targets}\n"
+            "删除后无法恢复；已有其他文件不受影响。",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+        deleted, missing, failed = self._delete_entry_files(entry)
+        self.history.delete(entry_id)
+        self._refresh_history()
+        if self._preview_history is not None and self._preview_history.id == entry_id:
+            self._close_preview()
+        message = f"已删除历史记录「{entry.file_name}」，并删除 {deleted} 个输出文件。"
+        if missing:
+            message += f"\n另有 {missing} 个文件未找到（可能已被移动或删除），记录已一并删除。"
+        if failed:
+            message += f"\n有 {failed} 个文件删除失败，请手动处理。"
+        QMessageBox.information(self, "已删除", message)
+
+    def _ask_clear_history_mode(self, count: int) -> str:
+        """询问清空方式，返回 ``files`` / ``records`` / ``cancel``。"""
+        box = QMessageBox(self)
+        box.setWindowTitle("清空历史记录")
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setText(f"共 {count} 条历史记录，清空后无法恢复。")
+        box.setInformativeText("请选择清空方式（输出目录中的 txt/srt 是否一起删除）：")
+        delete_button = box.addButton(
+            "删除文件及历史记录", QMessageBox.ButtonRole.DestructiveRole
+        )
+        keep_button = box.addButton("仅删除历史记录", QMessageBox.ButtonRole.AcceptRole)
+        cancel_button = box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel_button)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is delete_button:
+            return "files"
+        if clicked is keep_button:
+            return "records"
+        return "cancel"
+
+    def _clear_history(self) -> None:
+        entries = self.history.entries()
+        if not entries:
+            QMessageBox.information(self, "清空历史记录", "历史记录已经是空的。")
+            return
+        mode = self._ask_clear_history_mode(len(entries))
+        if mode == "cancel":
+            return
+
+        with_files = mode == "files"
+        deleted = missing = failed = 0
+        if with_files:
+            for entry in entries:
+                d, m, f = self._delete_entry_files(entry)
+                deleted += d
+                missing += m
+                failed += f
+        count = len(entries)
+        self.history.clear()
+        self._refresh_history()
+        self._close_preview()
+
+        message = f"已清空 {count} 条历史记录。"
+        if with_files:
+            message += f"同时删除 {deleted} 个输出文件。"
+            if missing:
+                message += f"\n{missing} 个文件未找到（可能已被移动或删除）。"
+            if failed:
+                message += f"\n{failed} 个文件删除失败，请手动处理。"
+        else:
+            message += "输出文件已全部保留。"
+        QMessageBox.information(self, "清空完成", message)
+
+    def _ask_rename_conflict(self, name: str) -> str:
+        """同名文件时询问处理方式，返回 ``auto`` 或 ``cancel``。"""
+        box = QMessageBox(self)
+        box.setWindowTitle("存在同名文件")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText(f"输出目录中已存在「{name}」。")
+        box.setInformativeText(
+            "不会覆盖已有文件：旧文件保持不动，也不会影响其他历史记录。\n"
+            "可以自动命名（新文件以「名称（1）」落盘并同步历史），或取消本次改名。"
+        )
+        auto_button = box.addButton("自动命名", QMessageBox.ButtonRole.AcceptRole)
+        cancel_button = box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel_button)
+        box.exec()
+        return "auto" if box.clickedButton() is auto_button else "cancel"
+
+    def _rename_history_entry(self, entry_id: str) -> None:
+        entry = self.history.get(entry_id)
+        if entry is None:
+            return
+        if not entry.output_txt:
+            QMessageBox.warning(
+                self, "无法重命名", "这条记录没有关联的输出文件，无法重命名。"
+            )
+            return
+        old_txt = Path(entry.output_txt)
+        if not old_txt.exists():
+            QMessageBox.warning(
+                self,
+                "无法重命名",
+                f"输出文件不存在：\n{old_txt}\n\n请先用「定位输出文件」确认文件位置。",
+            )
+            return
+
+        new_name, ok = QInputDialog.getText(
+            self,
+            "重命名",
+            "新的文件名（含扩展名，与资源管理器一致）：",
+            text=entry.file_name,
+        )
+        if not ok:
+            return
+        name = str(new_name).strip()
+        if not name:
+            QMessageBox.warning(self, "文件名无效", "文件名不能为空。")
+            return
+        invalid = any(ch in '<>:"/\\|?*' for ch in name) or name in {".", ".."}
+        if invalid or any(ord(ch) < 32 for ch in name):
+            QMessageBox.warning(
+                self, "文件名无效", "文件名包含 \\ / : * ? \" < > | 等非法字符，请修改后重试。"
+            )
+            return
+        name = name.rstrip(" .")
+        if not name:
+            QMessageBox.warning(self, "文件名无效", "文件名不能为空。")
+            return
+
+        target = old_txt.parent / name
+        same_file = os.path.normcase(str(target)) == os.path.normcase(str(old_txt))
+        if not same_file and target.exists():
+            if self._ask_rename_conflict(target.name) != "auto":
+                return
+            target = outputs.auto_rename_path(target)
+            name = target.name
+
+        old_srt = Path(entry.output_srt) if entry.output_srt else None
+        try:
+            new_txt, new_srt = outputs.rename_output(old_txt, old_srt, name)
+        except Exception as exc:
+            QMessageBox.warning(self, "重命名失败", str(exc))
+            return
+
+        entry.file_name = new_txt.name
+        entry.output_txt = str(new_txt)
+        entry.output_srt = str(new_srt) if new_srt else None
+        self.history.add_entry(entry)
+        self._refresh_history()
+        if self._preview_history is not None and self._preview_history.id == entry_id:
+            self._preview_history_entry(entry_id)
+        self.statusBar().showMessage(f"已重命名为：{new_txt.name}", 6000)
 
     # ---- 设置 ------------------------------------------------------------
     def _on_settings_changed(self) -> None:
