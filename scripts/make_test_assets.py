@@ -28,6 +28,34 @@ REFERENCE_TEXT = """现在是二零二六年十二月二日，星期三，下午
 测试到此结束，感谢大家的配合。
 """
 
+#: 约 4 分钟的长文本，用于验证"转录过程中进度持续前进"。
+LONG_TEXT = """各位同事上午好，今天是二零二六年十二月三日，星期四，上午九点四十分。
+我们现在召开第四季度的项目复盘会，会议室是三楼三零二，会议预计持续四十分钟。
+先看一下整体数据：本季度一共交付了三十七个版本，累计处理音频一万两千八百小时。
+客户满意度从百分之八十六点四提升到百分之九十二点七，投诉率下降到百分之零点八。
+第二个议题是成本，服务器费用比上季度增加了百分之十八点六，主要来自推理集群的扩容。
+我们计划在明年一月十五日之前，把 GPU 的利用率从百分之四十三提高到百分之六十五。
+接下来请张经理介绍华东区的进展，重点谈一谈 API 的 latency 和数据库的 throughput。
+张经理：华东区这个季度新增了十二家企业客户，续约率是百分之九十四，回款周期缩短了七天。
+技术上我们做了一次大版本重构，把单体服务拆成了六个微服务，部署时间从四十分钟降到六分钟。
+不过也遇到了一些问题，比如缓存击穿、消息堆积、还有一次因为配置写错导致的线上故障。
+那次故障发生在十一月八日凌晨两点十七分，持续了二十三分钟，影响了一千四百多个请求。
+事后我们补齐了监控告警，把关键指标的采集频率从一分钟一次调整为十秒一次。
+第三部分是明年的规划，关键词是稳定、效率、还有全球化。
+我们准备在新加坡和法兰克福各建一个可用区，把跨境访问的延迟控制在两百毫秒以内。
+预算方面，明年研发投入预计是一千六百五十万元，比今年增长百分之二十二点三。
+人员方面计划招聘十五名工程师，其中算法岗五名，后端岗六名，测试岗四名。
+下面进入讨论环节，请大家注意几个容易读错的词：饕餮、魑魅魍魉、龃龉、倥偬、囫囵吞枣、虚与委蛇。
+还有一段绕口令，大家一起练一练：四是四，十是十，十四是十四，四十是四十，谁能说准四十、十四、四十四，谁来试一试。
+黑化肥发灰会挥发，灰化肥挥发会发黑。红鲤鱼与绿鲤鱼与驴，驴说红鲤鱼比绿鲤鱼更红。
+中英文混说的场景也要覆盖：请在 Friday 之前把 design doc 更新到 Confluence，然后 ping 一下 Rachel 和 Kevin。
+我们的 SLA 是 99.95%，P99 的 response time 要低于 300 毫秒，错误率不能超过万分之五。
+最后确认几个数字：采购单号是八八四七二九，发票金额是二十四万六千八百元，税率是百分之十三。
+物流单号是 SF 一三八零零一三八零零零，预计三天后到达，收货人是李明，电话是幺三八零零一三八零零零。
+会议纪要稍后发到群里，请大家在明天中午十二点之前补充意见。
+如果没有其他问题，今天的会议就到这里，谢谢大家，散会。
+"""
+
 
 def synthesize_with_edge_tts(text: str, out_wav: Path) -> bool:
     """edge-tts 需要联网访问微软语音服务。"""
@@ -143,42 +171,51 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="生成中文测试音频/视频")
     parser.add_argument("--out", type=Path, default=FIXTURES)
     parser.add_argument("--engine", choices=["auto", "edge", "sapi"], default="auto")
+    parser.add_argument("--long", action="store_true", help="额外生成约 4 分钟的长视频（验证进度）")
     args = parser.parse_args()
 
     out_dir: Path = args.out
     out_dir.mkdir(parents=True, exist_ok=True)
-    reference = out_dir / "reference_zh.txt"
-    reference.write_text(REFERENCE_TEXT, encoding="utf-8")
+    sets = [("zh_test_1min", REFERENCE_TEXT)]
+    if args.long:
+        sets.append(("zh_test_3min", LONG_TEXT))
 
-    wav_path = out_dir / "zh_test_1min.wav"
+    for stem, text in sets:
+        if not _generate_set(text, stem, out_dir, args.engine):
+            return 1
+    return 0
+
+
+def _generate_set(text: str, stem: str, out_dir: Path, engine: str) -> bool:
+    (out_dir / f"reference_{stem}.txt").write_text(text, encoding="utf-8")
+    wav_path = out_dir / f"{stem}.wav"
     ok = False
-    if args.engine in ("auto", "edge"):
-        ok = synthesize_with_edge_tts(REFERENCE_TEXT, wav_path)
+    if engine in ("auto", "edge"):
+        ok = synthesize_with_edge_tts(text, wav_path)
         if ok:
             print(f"已用 edge-tts 生成：{wav_path}")
-    if not ok and args.engine in ("auto", "sapi"):
-        ok = synthesize_with_sapi(REFERENCE_TEXT, wav_path)
+    if not ok and engine in ("auto", "sapi"):
+        ok = synthesize_with_sapi(text, wav_path)
         if ok:
             print(f"已用 Windows SAPI 生成：{wav_path}")
     if not ok:
         print("生成失败：没有可用的 TTS。", file=sys.stderr)
-        return 1
+        return False
 
-    mp3_path = out_dir / "zh_test_1min.mp3"
+    mp3_path = out_dir / f"{stem}.mp3"
     subprocess.run(
         [shutil.which("ffmpeg"), "-hide_banner", "-nostdin", "-y", "-i", str(wav_path),
          "-c:a", "libmp3lame", "-b:a", "128k", str(mp3_path)],
         check=True,
         capture_output=True,
     )
-    mp4_path = out_dir / "zh_test_1min.mp4"
+    mp4_path = out_dir / f"{stem}.mp4"
     make_video(wav_path, mp4_path)
 
     duration = _probe_duration(wav_path)
     print(f"音频：{wav_path}（{duration:.1f}s）")
     print(f"视频：{mp4_path}")
-    print(f"参考文本：{reference}")
-    return 0
+    return True
 
 
 def _probe_duration(path: Path) -> float:
