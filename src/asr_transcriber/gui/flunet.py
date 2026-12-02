@@ -96,6 +96,22 @@ QMainWindow, QDialog { background: %(bg)s; }
 #TaskRow[status="queued"] { border-left: 3px solid %(queued)s; }
 #TaskRow[status="cancelled"] { border-left: 3px solid %(faint)s; }
 #TaskRow[selected="true"] { border: 1px solid %(accent)s; }
+#HistoryItem {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+#HistoryItem:hover {
+    background: %(panel_alt)s;
+    border-color: %(border)s;
+}
+#HistoryName { font-size: 13px; font-weight: 600; }
+#HistoryClear {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+#HistoryClear:hover { background: %(panel_alt)s; }
 
 #TitleLabel { font-size: 20px; font-weight: 600; }
 #SubtitleLabel { color: %(muted)s; font-size: 12px; }
@@ -126,6 +142,9 @@ QPlainTextEdit {
     padding: 6px;
 }
 QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+#HistoryScroll > QWidget > QWidget { background: transparent; }
+#TaskScroll > QWidget > QWidget { background: transparent; }
 QScrollBar:vertical {
     background: transparent;
     width: 10px;

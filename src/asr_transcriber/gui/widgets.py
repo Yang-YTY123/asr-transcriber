@@ -5,19 +5,19 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMenu,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -229,6 +229,19 @@ class TaskRow(QFrame):
         self._status.setAlignment(Qt.AlignmentFlag.AlignRight)
         self._progress = make_progress_bar()
         self._progress.setFixedWidth(150)
+        # 进度按块到达（每块几秒），用动画把两次真实进度之间的跳变抹平，
+        # 视觉上持续前进，但数值本身仍来自真实的已处理音频时长。
+        self._target_percent = 0
+        self._progress_anim = QPropertyAnimation(self._progress, b"value", self)
+        self._progress_anim.setDuration(700)
+        self._progress_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        # 预处理（抽轨 + VAD）和模型加载期间没有新的真实进度，长时间停在同一个百分比
+        # 会让人以为卡死；超过 6 秒没有新进度就切到不确定态（来回滚动），表示还在干活。
+        self._stall_timer = QTimer(self)
+        self._stall_timer.setSingleShot(True)
+        self._stall_timer.setInterval(6000)
+        self._stall_timer.timeout.connect(self._enter_busy)
+        self._pulse: QPropertyAnimation | None = None
         self._progress_text = make_label("", "FaintLabel")
         self._progress_text.setAlignment(Qt.AlignmentFlag.AlignRight)
         right.addWidget(self._status)
@@ -272,19 +285,59 @@ class TaskRow(QFrame):
         in_progress = task.status in (TaskStatus.PREPROCESSING, TaskStatus.TRANSCRIBING)
         self._progress.setVisible(in_progress)
         if in_progress:
+            self._leave_busy()
             percent = int(max(0.0, min(1.0, task.progress)) * 100)
-            self._progress.setValue(percent)
+            if percent != self._target_percent:
+                self._target_percent = percent
+                self._progress_anim.stop()
+                self._progress_anim.setStartValue(self._progress.value())
+                self._progress_anim.setEndValue(percent)
+                self._progress_anim.start()
             processed = paths.human_duration(task.processed_seconds)
             total = paths.human_duration(task.duration)
             if task.status == TaskStatus.PREPROCESSING and self._message:
                 self._progress_text.setText(self._message)
             else:
                 self._progress_text.setText(f"已处理 {processed} / 总 {total}")
+            self._stall_timer.start()
         elif task.status == TaskStatus.COMPLETED:
+            self._stall_timer.stop()
+            self._leave_busy()
+            self._progress_anim.stop()
             self._progress.setVisible(False)
             self._progress_text.setText(f"用时 {paths.human_duration(task.elapsed_seconds)}")
         else:
+            self._stall_timer.stop()
+            self._leave_busy()
+            self._progress_anim.stop()
             self._progress_text.setText("")
+
+    # ---- 不确定态（卡顿提示） ---------------------------------------------
+    def _enter_busy(self) -> None:
+        """超过 6 秒没有新进度：让进度条“呼吸”（透明度脉动），表示仍在处理。
+
+        不改变真实百分比，只做视觉提示，避免用户以为卡死。
+        """
+        if not self._progress.isVisible() or self._pulse is not None:
+            return
+        effect = QGraphicsOpacityEffect(self._progress)
+        effect.setOpacity(1.0)
+        self._progress.setGraphicsEffect(effect)
+        pulse = QPropertyAnimation(effect, b"opacity", self)
+        pulse.setDuration(1100)
+        pulse.setStartValue(1.0)
+        pulse.setKeyValueAt(0.5, 0.45)
+        pulse.setEndValue(1.0)
+        pulse.setLoopCount(-1)
+        pulse.start()
+        self._pulse = pulse
+
+    def _leave_busy(self) -> None:
+        if self._pulse is None:
+            return
+        self._pulse.stop()
+        self._pulse = None
+        self._progress.setGraphicsEffect(None)
 
     def set_message(self, message: str) -> None:
         self._message = message
@@ -662,71 +715,283 @@ class SettingsBar(QFrame):
         return text[:14] + "…" + text[-14:]
 
 
+class HistoryNameLabel(QWidget):
+    """历史记录文件名标签：默认最多两行，超出显示「…展开」，可展开/收起。
+
+    QLabel 的 ``WordWrap`` 只在词边界换行，哈希式长文件名（一整串没有空格的
+    字符）会横向溢出，且固定行数截断 + 省略号无法用 QLabel 可靠实现。这里改为
+    自绘：用 ``QTextLayout`` 的 ``WrapAtWordBoundaryOrAnywhere`` 在任意位置折行，
+    折叠态只画前两行（第二行末尾补省略号），展开态画全部行；控件高度随行数变化，
+    父布局会自动把下方条目推开。
+    """
+
+    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._full = text
+        self._expanded = False
+        self._lines: list[str] = [text]
+        self._overflow = False
+        self._recomputing = False
+        self.setObjectName("HistoryName")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setToolTip(text)
+        self.setMinimumWidth(40)
+        self._recompute()
+
+    # ---- 折行与高度 ------------------------------------------------------
+    def _line_spacing(self) -> int:
+        return self.fontMetrics().lineSpacing()
+
+    def _wrap(self, text: str, width: int) -> list[str]:
+        """按任意字符折行，返回每一行的文本。"""
+        width = max(40, width)
+        layout = QTextLayout(text, self.font())
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        option.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        layout.setTextOption(option)
+        layout.beginLayout()
+        spans: list[tuple[int, int]] = []
+        while True:
+            line = layout.createLine()
+            if not line.isValid():
+                break
+            line.setLineWidth(width)
+            spans.append((line.textStart(), line.textLength()))
+        layout.endLayout()
+        lines = [text[start : start + length].rstrip() for start, length in spans if length > 0]
+        return lines or [text]
+
+    def _recompute(self) -> None:
+        if self._recomputing:
+            return
+        width = self.width()
+        if width <= 0:
+            width = 200
+        self._recomputing = True
+        try:
+            all_lines = self._wrap(self._full, width)
+            self._overflow = len(all_lines) > 2
+            if self._expanded or not self._overflow:
+                self._lines = all_lines
+            else:
+                ellipsis = "…"
+                available = width - self.fontMetrics().horizontalAdvance(ellipsis)
+                second = self.fontMetrics().elidedText(
+                    all_lines[1], Qt.TextElideMode.ElideRight, max(24, available)
+                )
+                self._lines = [all_lines[0], second + ellipsis]
+            wanted = max(1, len(self._lines)) * self._line_spacing() + 2
+            if self.height() != wanted or self.minimumHeight() != wanted:
+                self.setFixedHeight(wanted)
+        finally:
+            self._recomputing = False
+        self.update()
+
+    def overflowed(self) -> bool:
+        """完整文件名在两行内放不下时为 True。"""
+        return self._overflow
+
+    def is_expanded(self) -> bool:
+        return self._expanded
+
+    def set_expanded(self, expanded: bool) -> None:
+        if self._expanded == bool(expanded):
+            return
+        self._expanded = bool(expanded)
+        self._recompute()
+        self.updateGeometry()
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        self._recompute()
+
+    def paintEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        painter.setFont(self.font())
+        painter.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        spacing = self._line_spacing()
+        metrics = self.fontMetrics()
+        for index, line in enumerate(self._lines):
+            y = index * spacing
+            if y + spacing > self.height() + 1:
+                break
+            visible = metrics.elidedText(line, Qt.TextElideMode.ElideRight, max(0, self.width()))
+            painter.drawText(QRect(0, y, self.width(), spacing), Qt.AlignmentFlag.AlignLeft, visible)
+        painter.end()
+
+
+class HistoryItem(QFrame):
+    """历史侧栏中的一条记录（自定义控件，支持文件名折行/展开）。"""
+
+    activated = Signal(str)
+    contextRequested = Signal(str, QPoint)
+
+    def __init__(self, entry, parent: QWidget | None = None) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(parent)
+        self.entry_id: str = entry.id
+        self._entry = entry
+        self.setObjectName("HistoryItem")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._emit_context)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(2)
+
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(6)
+        icon = make_label(_MEDIA_ICON.get(entry.media_kind, "🎵"), "DropHint")
+        icon.setFixedWidth(18)
+        icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.name = HistoryNameLabel(entry.file_name)
+        self.toggle = QPushButton("展开")
+        self.toggle.setObjectName("LinkButton")
+        self.toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.toggle.setFlat(True)
+        self.toggle.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.toggle.clicked.connect(self._toggle)
+        top.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
+        top.addWidget(self.name, 1)
+        top.addWidget(self.toggle, 0, Qt.AlignmentFlag.AlignBottom)
+        layout.addLayout(top)
+
+        when = time.strftime(
+            "%m-%d %H:%M", time.localtime(entry.finished_at or entry.queued_at)
+        )
+        meta_text = (
+            f"{when} · {paths.human_duration(entry.duration)} · "
+            f"{language_display(entry.language)} · {entry.char_count} 字"
+        )
+        self.meta = make_label(meta_text, "FaintLabel")
+        self.meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        layout.addWidget(self.meta)
+
+        self.setToolTip(entry.source_path)
+        QTimer.singleShot(0, self._sync_toggle)
+
+    # ---- 点击 / 右键 -----------------------------------------------------
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.activated.emit(self.entry_id)
+        super().mouseReleaseEvent(event)
+
+    def _emit_context(self, pos: QPoint) -> None:
+        self.contextRequested.emit(self.entry_id, self.mapToGlobal(pos))
+
+    def _toggle(self) -> None:
+        expanded = not self.name.is_expanded()
+        self.name.set_expanded(expanded)
+        self._sync_toggle()
+        self.updateGeometry()
+
+    def _sync_toggle(self) -> None:
+        expanded = self.name.is_expanded()
+        self.toggle.setText("收起" if expanded else "展开")
+        self.toggle.setVisible(expanded or self.name.overflowed())
+
+    def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        super().resizeEvent(event)
+        self._sync_toggle()
+
+
 class HistorySidebar(QFrame):
-    """可折叠历史侧栏：重新预览 / 定位 / 重新识别 / 删除。"""
+    """可折叠历史侧栏：预览 / 定位 / 重新识别 / 删除 / 重命名 / 清空。"""
 
     previewRequested = Signal(str)
     locateRequested = Signal(str)
     retryRequested = Signal(str)
     deleteRequested = Signal(str)
+    deleteFilesRequested = Signal(str)
+    renameRequested = Signal(str)
+    clearRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("HistorySidebar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setFixedWidth(268)
+        self.setFixedWidth(288)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
 
         header = QHBoxLayout()
+        header.setSpacing(4)
         header.addWidget(make_label("历史记录", "SubtitleLabel"))
         header.addStretch(1)
         self._count = make_label("0", "FaintLabel")
         header.addWidget(self._count)
+        self._clear_button = self._make_clear_button()
+        header.addWidget(self._clear_button)
         layout.addLayout(header)
         layout.addWidget(make_label("单击重新预览，右键更多操作", "FaintLabel"))
 
-        self._list = QListWidget()
-        self._list.itemClicked.connect(self._on_item_clicked)
-        self._list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self._list.customContextMenuRequested.connect(self._on_context_menu)
-        layout.addWidget(self._list, 1)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setObjectName("HistoryScroll")
+        self._body = QWidget()
+        self._body_layout = QVBoxLayout(self._body)
+        self._body_layout.setContentsMargins(0, 0, 0, 0)
+        self._body_layout.setSpacing(4)
+        self._body_layout.addStretch(1)
+        self._scroll.setWidget(self._body)
+        layout.addWidget(self._scroll, 1)
 
         self._empty = make_label("完成的任务会出现在这里", "FaintLabel")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._empty)
 
+    def _make_clear_button(self) -> QWidget:
+        """标题行右上角的清空入口：优先垃圾桶图标，缺图标时退回文字。"""
+        try:
+            from qfluentwidgets import FluentIcon, TransparentToolButton
+
+            button = TransparentToolButton(FluentIcon.DELETE)
+            button.setToolTip("清空历史记录")
+            button.setFixedSize(QSize(28, 28))
+            button.clicked.connect(self.clearRequested.emit)
+            return button
+        except Exception:  # pragma: no cover - 没有 qfluentwidgets 时
+            button = make_button("清空", object_name="LinkButton")
+            button.setToolTip("清空历史记录")
+            button.clicked.connect(self.clearRequested.emit)
+            return button
+
     def refresh(self, entries) -> None:  # type: ignore[no-untyped-def]
-        self._list.clear()
+        while self._body_layout.count() > 1:
+            item = self._body_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
         self._count.setText(str(len(entries)))
         self._empty.setVisible(not entries)
-        for entry in entries:
-            when = time.strftime("%m-%d %H:%M", time.localtime(entry.finished_at or entry.queued_at))
-            icon = _MEDIA_ICON.get(entry.media_kind, "🎵")
-            language = language_display(entry.language)
-            text = (
-                f"{icon} {entry.file_name}\n"
-                f"{when} · {paths.human_duration(entry.duration)} · {language} · {entry.char_count} 字"
-            )
-            item = QListWidgetItem(text)
-            item.setData(Qt.ItemDataRole.UserRole, entry.id)
-            item.setToolTip(entry.source_path)
-            self._list.addItem(item)
+        self._scroll.setVisible(bool(entries))
+        for index, entry in enumerate(entries):
+            row = HistoryItem(entry)
+            row.activated.connect(self.previewRequested.emit)
+            row.contextRequested.connect(self._show_menu)
+            self._body_layout.insertWidget(index, row)
 
-    def _on_item_clicked(self, item: QListWidgetItem) -> None:
-        self.previewRequested.emit(str(item.data(Qt.ItemDataRole.UserRole)))
+    def _show_menu(self, entry_id: str, global_pos: QPoint) -> None:
+        menu = self._build_menu(entry_id)
+        menu.exec(global_pos)
 
-    def _on_context_menu(self, point: QPoint) -> None:
-        item = self._list.itemAt(point)
-        if item is None:
-            return
-        entry_id = str(item.data(Qt.ItemDataRole.UserRole))
+    def _build_menu(self, entry_id: str) -> QMenu:
+        """构建单条历史记录的右键菜单（顺序即产品约定，勿随意调整）。"""
         menu = QMenu(self)
         menu.addAction("重新打开预览", lambda: self.previewRequested.emit(entry_id))
         menu.addAction("定位输出文件", lambda: self.locateRequested.emit(entry_id))
         menu.addAction("重新识别", lambda: self.retryRequested.emit(entry_id))
         menu.addSeparator()
         menu.addAction("删除记录", lambda: self.deleteRequested.emit(entry_id))
-        menu.exec(self._list.mapToGlobal(point))
+        menu.addAction("删除文件及记录", lambda: self.deleteFilesRequested.emit(entry_id))
+        menu.addAction("重命名", lambda: self.renameRequested.emit(entry_id))
+        return menu
