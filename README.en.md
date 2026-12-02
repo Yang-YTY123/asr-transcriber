@@ -1,0 +1,217 @@
+**English** | [简体中文](README.md)
+
+# ASR Transcriber
+
+**Drop in audio or video, get text back.** A local, offline transcription app for Windows with strong
+Chinese/English code-switching support, word-accurate subtitles and a model-agnostic pipeline.
+
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v0.1.0-2ea44f.svg)](../../releases)
+[![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#requirements-and-limits)
+
+![Main window: drop zone, task list, preview pane and history sidebar](docs/screenshots/main-window.png)
+
+## What it is
+
+ASR Transcriber is a drag-and-drop desktop app that turns media files into text. Drop `mp4 / mkv / mov /
+avi / mp3 / wav / m4a / flac / aac / ogg` into the window and it extracts the audio, chunks it on silence,
+transcribes, aligns timestamps and writes `txt` (and optional `srt`) to the folder you choose. Everything
+runs on your machine — no account, no upload, no command line.
+
+It targets three concrete problems:
+
+- **Chinese and code-switched speech.** The default engine is Qwen3-ASR-1.7B, which handles Mandarin,
+  English, Japanese and mid-sentence language switching noticeably better than generic Whisper setups.
+  Numbers, dates, amounts and phone numbers are rendered in natural spoken form.
+- **Model churn without framework churn.** Pipeline, GUI, progress, history and SRT are independent of
+  any model. Switching engines is a config change; a new model in an existing family is zero code.
+- **No environment archaeology.** Double-click the launcher: it creates the virtualenv, installs
+  dependencies, detects the GPU, verifies model checksums and opens a first-run self-check with one-click
+  fixes for ffmpeg, CUDA/torch, missing packages and corrupt weights.
+
+## Features
+
+| | |
+|---|---|
+| **Engine-agnostic pipeline** | decode → VAD chunking → ASR → alignment → cleanup → write; each stage is replaceable, and the GUI only talks to `capabilities()` / `transcribe()` |
+| **Qwen3-ASR by default** | 1.7B for accuracy, switch to 0.6B or faster-whisper large-v3-turbo in one click; language auto / zh / en / ja |
+| **Code-switching** | Chinese/English turns inside one sentence are preserved instead of being translated or dropped |
+| **Drag & drop** | Multiple files per drop, automatic queueing, video/audio unified with automatic audio extraction |
+| **Honest progress** | "processed mm:ss / total mm:ss" derived from real chunk completions, plus a pulse indicator while a stage has no finer-grained signal |
+| **Timestamps & SRT** | Qwen3-ForcedAligner-0.6B is registered as an `aligner` role, so any engine's text can be aligned; SRT is segmented by punctuation/length/duration |
+| **History & snapshots** | Full text and SRT snapshots let you re-export after files were moved or deleted; rename, delete record, delete files |
+| **One-click self-check** | ffmpeg, torch/CUDA, extras, sha256 of weights and output folder are verified with repairs |
+| **Fully offline** | Only the initial model download touches the network; audio, text and logs stay local |
+
+If this project helps you, a **Star** helps more people find it.
+
+## Quick start (2 minutes)
+
+1. **Get the code**: `git clone https://github.com/<your-name>/asr-transcriber.git`, or download
+   `asr-transcriber-0.1.0-source.zip` from [Releases](../../releases) and extract it.
+2. **Double-click** `启动 ASR Transcriber.bat` (or `start.bat`). It locates Python 3.12, prepares `uv`,
+   installs the pinned dependencies and opens the app; the first launch shows the self-check wizard.
+3. **Drop a file** and wait for the row to turn green. Click it to preview, copy, open or reveal the output.
+
+> The first run downloads PyTorch and model weights (about 9 GB, mirrored by default). After that,
+> transcription is fully offline. Details and troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## Requirements and limits
+
+| Item | Requirement |
+|---|---|
+| OS | Windows 10/11 x64 (primary); Linux/macOS should work but is not release-tested |
+| Python | 3.12, found via the `py -3.12` launcher (the script tells you how to install it if missing) |
+| ffmpeg | Must be on `PATH`; the self-check can install it through winget |
+| GPU | NVIDIA GPU, 8 GB VRAM recommended (validated on a 12 GB RTX 5070 Ti Laptop). No CUDA Toolkit needed — the cu128 PyTorch wheels bundle the runtime |
+| CPU fallback | Automatic int8 CPU mode when no GPU is available; works but is markedly slower (around real time or slower) and the UI warns you |
+| Disk | ~9–10 GB for dependencies and weights; 15 GB headroom recommended |
+| Network | Required only for the first dependency/model download |
+
+**Limits**: no speaker diarization; Qwen3-ASR has no native word timestamps, so alignment comes from the
+ForcedAligner model (fallback: estimated, sentence-level timing); long audio is chunked at 30 s, so words at
+chunk boundaries can repeat; CPU mode is slow; no live microphone transcription.
+
+## Screens
+
+| Transcribing: real progress and stage status | Done: preview, copy, open |
+|---|---|
+| ![Transcribing](docs/screenshots/transcribing.png) | ![Preview pane](docs/screenshots/preview-panel.png) |
+
+- Five task states: queued (grey) → preprocessing (blue) → transcribing (blue + progress) → done (green) /
+  failed (red).
+- Click a finished row to open the preview: full text, language, character count, duration, elapsed time,
+  engine, plus copy / open file / reveal in folder.
+- The history sidebar collapses; long file names wrap to two lines with an expand/collapse toggle. Right-click
+  to preview, locate, re-run, delete the record, delete files + record, or rename; the trash button clears
+  all history with an option to delete output files too.
+
+## How it differs
+
+| | ASR Transcriber | Buzz | WhisperDesktop | Online editors |
+|---|---|---|---|---|
+| Default model | Qwen3-ASR-1.7B (switchable to faster-whisper) | Whisper family | whisper.cpp | Closed cloud |
+| Code-switching | Native, terminology preserved | Whisper-dependent, drifts | Same | Usually single-language |
+| Engine extensibility | Family adapters + `capabilities()`; same-family models need zero code | Whisper family only | whisper.cpp only | None |
+| Timestamps | Independent aligner role, not tied to the ASR engine | Whisper timestamps | Native timestamps | Cloud |
+| Setup effort | Double-click, self-check, one-click dependency repair | Model selection / CLI experience | Manual model + config | Sign-in and upload |
+| Privacy | Fully local | Local | Local | Audio leaves your machine |
+
+## How it works
+
+```
+audio/video in
+   │
+   ▼
+┌────────────────────────────────────────────────────────────┐
+│ Pipeline (model-agnostic, each stage replaceable)          │
+│ decode 16 kHz mono → VAD chunk → ASR → align → clean/write │
+└───────┬──────────────────┬───────────────────┬─────────────┘
+        │                  │                   │
+   engine API          role API             outputs/history
+   capabilities()      Aligner              txt / srt
+   transcribe()        Diarizer (reserved)  JSON snapshot
+        │                  │
+  Qwen3 family        Qwen3-ForcedAligner
+  Whisper family      future: diarization, punctuation
+```
+
+- `engines/qwen3.py` covers the whole Qwen3-ASR family (0.6B/1.7B/future checkpoints are config strings);
+  `engines/faster_whisper.py` covers turbo/large-v3.
+- The aligner is registered under the `aligner` role: audio + arbitrary text in, timeline out. It is not
+  coupled to any specific ASR engine.
+- Each engine declares its dependencies as extras (`[qwen]`, `[whisper]`); the GUI detects missing packages
+  and offers a one-click install.
+
+Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Chinese).
+
+## Outputs, history, configuration
+
+- Output: `txt` always, `srt` optional, named after the input file, written to the configured folder
+  (default `%USERPROFILE%\Documents\ASR 转录结果`).
+- History: `%APPDATA%\asr-transcriber\history.json` with paths, timestamps, engine, language, full text and
+  SRT snapshot.
+- Config: `%APPDATA%\asr-transcriber\config.json`; logs: `%APPDATA%\asr-transcriber\logs\` (viewable in-app).
+- Every path can be overridden with `ASR_TRANSCRIBER_HOME`, `ASR_TRANSCRIBER_MODEL_DIR` and
+  `ASR_TRANSCRIBER_OUTPUT_DIR`.
+
+## Developers
+
+```powershell
+# Environment (uv restores 320 pinned packages)
+uv sync --extra qwen --extra whisper --extra vad --extra dev
+uv run python -m asr_transcriber --self-check --deep
+
+# CLI entry point (GUI alternative)
+uv run python -m asr_transcriber "path\to\meeting.mp4" --engine qwen3-asr-1.7b --lang auto --srt
+
+# Tests
+uv run pytest -m "not gpu and not slow and not gui"
+uv run ruff check src tests scripts
+```
+
+Prepare the environment without launching the GUI:
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap.ps1 -NoLaunch`.
+
+### Adding an engine
+
+Zero code (same family): edit `%APPDATA%\asr-transcriber\engines.local.json`:
+
+```json
+{
+  "engines": [
+    {"engine_id": "qwen3-asr-0.6b", "adapter": "qwen3", "model_id": "Qwen/Qwen3-ASR-0.6B",
+     "display_name": "Qwen3-ASR-0.6B (light)", "extra": "qwen"}
+  ]
+}
+```
+
+New family: implement `capabilities()` and `transcribe()` on an `AsrEngine` subclass and register an
+`EngineSpec`. Pipeline, GUI, history and SRT pick it up automatically — see
+`src/asr_transcriber/engines/faster_whisper.py` for a complete example.
+
+## Quality
+
+- Tests: **54 passed, 2 skipped** (`pytest -m "not gpu and not slow and not gui"`), covering pipeline,
+  VAD chunk planning, cleanup, SRT, history, output renaming and engine-family extension; GUI smoke 2 passed.
+- Real-model end-to-end (30 s chunks, RTX 5070 Ti Laptop): audio CER **1.58%**, key content 22/22, RTF 0.390;
+  video CER 2.53%, 20/22, RTF 0.289; SRT 11 cues, monotonic and inside the media duration.
+- Progress evidence on a 3:45 video: after ~35 s of decode/chunking/model load, progress advances every
+  4–12 s until 90%, then align/write to 100%. Reports live in [docs/testing/](docs/testing/).
+
+## Privacy
+
+No uploads, accounts or telemetry. Model weights are fetched from hf-mirror on first use only, after which
+everything is offline. Committed test reports have machine-specific paths and usernames removed; only
+reproducible relative paths and metrics remain.
+
+## Known limitations
+
+1. No speaker diarization (the `diarizer` role is reserved but has no model yet).
+2. Qwen3-ASR has no native timestamps; alignment depends on ForcedAligner and falls back to estimates when
+   the aligner is missing or the audio is too long.
+3. Long audio is chunked at 30 s; chunk boundaries can duplicate words or merge short sentences.
+4. int8 CPU mode is much slower than GPU; use a GPU for long recordings.
+5. Windows-first; Linux/macOS are not release-tested.
+6. The first download is ~9 GB and depends on your network.
+7. History snapshots consume disk space; capped at 500 entries by default.
+8. Chinese punctuation is restored by post-processing; commas/question marks in English context stay ASCII.
+9. No live microphone, streaming or subtitle burn-in.
+
+## Roadmap
+
+- [ ] Speaker diarization (pyannote / 3D-Speaker) as a `diarizer` role
+- [ ] Punctuation and ITN as standalone model roles
+- [ ] Streaming progress for very long files (resume per chunk)
+- [ ] macOS / Linux packaging and CI artifacts
+- [ ] More engine families: FunASR/Paraformer, Whisper.cpp
+
+## Acknowledgements
+
+Qwen3-ASR and Qwen3-ForcedAligner (Alibaba Qwen), faster-whisper (SYSTRAN), silero-vad, PySide6 and
+qfluentwidgets, ffmpeg. This project would not exist without them.
+
+## License
+
+[MIT](LICENSE)
