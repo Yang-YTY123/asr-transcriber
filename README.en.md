@@ -5,6 +5,11 @@
 **Drop in audio or video, get text back.** A local, offline transcription app for Windows with strong
 Chinese/English code-switching support, word-accurate subtitles and a model-agnostic pipeline.
 
+> **The download is only ~1 MB — that is the complete package, not a partial upload.** It ships the
+> source and launcher scripts only: small and quick to download even on a slow connection. Python,
+> PyTorch and model weights are fetched automatically on first double-click (~9 GB, one time), with no
+> command line involved.
+
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.0-2ea44f.svg)](../../releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
