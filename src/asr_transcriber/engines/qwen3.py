@@ -70,6 +70,11 @@ _QWEN_TO_LANGUAGE: dict[str, str] = {v.lower(): k for k, v in _LANGUAGE_TO_QWEN.
 _MAX_SECONDS_GPU = 240.0
 _MAX_SECONDS_CPU = 90.0
 
+#: 优先切片长度（秒）。Qwen3-ASR 的 Transformers 后端没有流式回调，一次推理期间
+#: 拿不到中间进度；把长音频提前切成小块，才能让"已处理时长"按块真实推进。
+_CHUNK_SECONDS_GPU = 30.0
+_CHUNK_SECONDS_CPU = 15.0
+
 
 class Qwen3Engine(AsrEngine):
     """Qwen3-ASR 家族（Transformers 后端）。"""
@@ -95,6 +100,7 @@ class Qwen3Engine(AsrEngine):
             native_timestamps=False,
             supported_languages=_QWEN_LANGUAGES,
             max_audio_seconds=max_seconds,
+            preferred_chunk_seconds=_CHUNK_SECONDS_GPU if gpu else _CHUNK_SECONDS_CPU,
             supports_word_timestamps=False,
             is_gpu_accelerated=gpu,
             notes="无原生时间戳，需要 SRT 时自动启用对齐角色打轴。",
@@ -243,3 +249,4 @@ def _to_canonical(detected: object) -> str | None:
         if qwen_name.lower() in lowered:
             return code
     return None
+
