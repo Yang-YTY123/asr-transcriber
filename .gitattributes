@@ -1,0 +1,11 @@
+* text=auto
+
+# Windows 批处理与 PowerShell 启动脚本使用 CRLF，避免旧版 cmd/PowerShell 解析异常
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制资源不做换行转换
+*.png binary
+*.ico binary
+*.jpg binary
+*.woff2 binary
