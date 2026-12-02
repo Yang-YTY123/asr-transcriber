@@ -1,4 +1,4 @@
-# 一键启动 / 自动建环境脚本（PowerShell）
+﻿# 一键启动 / 自动建环境脚本（PowerShell）
 # 用户双击 start.bat 即可，全程无需安装任何东西（首次会自动准备 Python 环境）。
 param(
     [switch]$Console,
