@@ -149,8 +149,11 @@ def main() -> int:
     window.history.add_task(completed)
     window._refresh_history()
     window._open_task_preview(completed.id)
-    for _ in range(6):
+    # 等进度条动画走完再截图，避免截到动画第一帧（看起来像进度条没动）
+    deadline = time.time() + 1.2
+    while time.time() < deadline:
         app.processEvents()
+        time.sleep(0.03)
 
     out_dir = ROOT / "docs" / "screenshots"
     out_dir.mkdir(parents=True, exist_ok=True)
