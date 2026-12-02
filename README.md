@@ -547,6 +547,23 @@ python -m asr_transcriber tests\fixtures\generated\zh_test_1min.wav `
 - 359 字、15 条原生时间戳片段；数字 ITN 表现好（自动输出 `2026年12月2日`、`4729`、`128万元`、`37.5%`）。
 - 易错词弱于 Qwen3-ASR（饕餅、吃魅王两、菊宇、须宇威仪），符合"备选引擎"定位。
 
+### 环境自检（真实输出）
+
+```text
+$ python -m asr_transcriber --self-check --deep
+[OK] ffmpeg / ffprobe      ffmpeg version 9.1-full_build（ffmpeg（来自 PATH））
+[OK] Python 运行时         Python 3.12.10（虚拟环境）
+[OK] PyTorch / CUDA        torch 2.11.0+cu128（CUDA 12.8），RTX 5070 Ti Laptop · 11.9 GB · FP16
+[OK] 引擎依赖：Qwen3-ASR-1.7B（推荐）
+[OK] 对齐角色：Qwen3-ForcedAligner-0.6B
+[OK] 模型权重：Qwen3-ASR-1.7B     校验通过 · 4.38 GB
+[OK] 输出目录              %USERPROFILE%\Documents\ASR 转录结果
+[OK] 界面组件              PySide6 + qfluentwidgets 已就绪
+环境检查全部通过
+```
+
+深度校验会逐个文件核对 sha256（4.38 GB 的 Qwen3-ASR 权重约需数秒，结果按 mtime 缓存）。
+
 ### 手工验收清单（GUI）
 
 - [x] 拖入 mp3/mp4/多文件 → 自动排队；视频行显示 🎬 并先走抽轨；
