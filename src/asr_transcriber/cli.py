@@ -53,7 +53,32 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _configure_console() -> None:
+    """在 Windows 上把控制台与 stdio 切到 UTF-8。
+
+    中文表格/转录文本在 GBK 代码页的旧控制台里会显示为乱码，这里主动切到 65001；
+    输出被重定向到文件时也统一写 UTF-8，方便脚本消费。
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32.SetConsoleOutputCP(65001)
+        kernel32.SetConsoleCP(65001)
+    except Exception:  # pragma: no cover - 非交互环境没有控制台
+        pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if (stream.encoding or "").lower().replace("-", "") not in ("utf8",):
+                stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except Exception:  # pragma: no cover
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _configure_console()
     args = build_parser().parse_args(argv)
     setup_logging()
     config = AppConfig.load()
@@ -61,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list_engines:
         for spec in registry.list_specs():
-            ready = "就绪" if registry.engine_available(spec.engine_id) else "缺依赖"
+            ready = "依赖就绪" if registry.engine_available(spec.engine_id) else "缺依赖"
             print(f"{spec.engine_id:38s} {spec.display_name:34s} [{ready}] {spec.model_id}")
         return 0
 
