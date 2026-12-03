@@ -2,8 +2,9 @@
 
 # ASR Transcriber
 
-**Drop in audio or video, get text back.** A local, offline transcription app for Windows with strong
-Chinese/English code-switching support, word-accurate subtitles and a model-agnostic pipeline.
+**Drop in audio or video, get text back.** A local, offline Whisper GUI and Qwen3-ASR desktop app for
+Windows — one-click switch between the two engines, strong Chinese/English code-switching, accurate
+subtitles and a model-agnostic pipeline.
 
 > **The download is only ~1 MB — that is the complete package, not a partial upload.** It ships the
 > source and launcher scripts only: small and quick to download even on a slow connection. Python,
@@ -11,7 +12,7 @@ Chinese/English code-switching support, word-accurate subtitles and a model-agno
 > command line involved.
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.0-2ea44f.svg)](../../releases)
+[![Release](https://img.shields.io/badge/release-v0.1.1-2ea44f.svg)](../../releases)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#requirements-and-limits)
 
@@ -45,7 +46,8 @@ It targets three concrete problems:
 |---|---|
 | **Double-click ready** | No Python, uv or ffmpeg required: the launcher downloads everything and opens the app; only the first run waits for ~9 GB of downloads (~6 min for the runtime on a clean machine, depending on your connection) |
 | **Engine-agnostic pipeline** | decode → VAD chunking → ASR → alignment → cleanup → write; each stage is replaceable, and the GUI only talks to `capabilities()` / `transcribe()` |
-| **Qwen3-ASR by default** | 1.7B for accuracy, switch to 0.6B or faster-whisper large-v3-turbo in one click; language auto / zh / en / ja |
+| **Two engines, one click** | Qwen3-ASR-1.7B by default (CER 1.58% on Chinese and code-switched audio), with faster-whisper large-v3-turbo / large-v3 built in. Pick accuracy or familiarity from one dropdown |
+| **Any model you want** | Four presets, plus paste a Hugging Face repo or pick a local folder — the model appears instantly. Adapters absorb framework differences, so switching costs nothing |
 | **Code-switching** | Chinese/English turns inside one sentence are preserved instead of being translated or dropped |
 | **Drag & drop** | Multiple files per drop, automatic queueing, video/audio unified with automatic audio extraction |
 | **Honest progress** | "processed mm:ss / total mm:ss" derived from real chunk completions, plus a pulse indicator while a stage has no finer-grained signal |
@@ -60,7 +62,7 @@ If this project helps you, a **Star** helps more people find it.
 ## Double-click to run (first run downloads ~9 GB)
 
 1. **Get the code**: `git clone https://github.com/Yang-YTY123/asr-transcriber.git`, or download
-   `asr-transcriber-0.1.0-source.zip` from [Releases](../../releases) and extract it.
+   `asr-transcriber-0.1.1-source.zip` from [Releases](../../releases) and extract it.
 2. **Double-click** `启动 ASR Transcriber.bat` (or `start.bat`). The script prepares everything:
    downloads uv (falling back to a mirror), lets uv fetch a private Python 3.12, downloads the PyTorch
    CUDA runtime, installs the pinned dependencies, downloads portable ffmpeg and injects it into PATH,
@@ -111,6 +113,62 @@ chunk boundaries can repeat; CPU mode is slow; no live microphone transcription.
 | Timestamps | Independent aligner role, not tied to the ASR engine | Whisper timestamps | Native timestamps | Cloud |
 | Setup effort | Double-click, self-check, one-click dependency repair | Model selection / CLI experience | Manual model + config | Sign-in and upload |
 | Privacy | Fully local | Local | Local | Audio leaves your machine |
+
+## Model freedom: changing models should not be a project
+
+That is where this app started. Speech models ship new generations every few months: so today Qwen3-ASR
+is stronger on Chinese, tomorrow some new open model may lead. If every switch meant reinstalling an
+environment, editing code and re-adapting the UI, most people would simply never switch.
+
+ASR Transcriber separates the model from the framework: pipeline, UI, progress, history and subtitles are
+model-independent, and engine differences are absorbed by adapters. For you, switching is one click in a
+dropdown — Qwen3-ASR-1.7B, Qwen3-ASR-0.6B, faster-whisper large-v3-turbo and large-v3 are presets; any
+other model can be added by pasting a Hugging Face repo or choosing a local folder, and it shows up
+immediately. No restart, no config editing, no command line.
+
+You never need to know what an adapter or `capabilities()` is, or install a separate environment per
+model. Try a new model, switch back if it is not better — the cost is a single click.
+
+## From download to subtitles in four clicks
+
+1. Download the ~1 MB package (yes, 1 MB — it is the installer and source, not the models).
+2. Extract it and double-click `启动 ASR Transcriber.bat` (or `start.bat`).
+3. Let it prepare Python, PyTorch, ffmpeg and the models (first run only, ~9 GB depending on your link).
+4. Drop an audio or video file, wait for the row to turn green, and copy or open the result.
+
+No command line, no “install Visual Studio first”, no PATH editing. Transcription runs fully offline, so
+it keeps working without a network. The UI is bilingual and follows the system language, switchable at any
+time. The dark UI, task queue, honest progress and history snapshots are not decoration: they are there so
+you can queue a dozen files and not babysit them or lose results.
+
+## Two engines: Qwen accuracy, Whisper familiarity
+
+Qwen3-ASR-1.7B is the default because it is clearly more accurate than Whisper-family setups on Chinese
+and code-switched audio (CER 1.58% in our test). But the Whisper ecosystem should not be thrown away:
+faster-whisper is fully built in, with large-v3-turbo and large-v3 one click away — timestamps, language
+options and model caching all work as expected.
+
+Want Qwen’s Chinese accuracy, or Whisper’s familiarity and multilingual coverage? One dropdown. The
+adapter layer absorbs the differences between the two frameworks, so the switch costs nothing. Both are
+first-class engines, not an afterthought.
+
+## A tool for users worldwide
+
+This is not a tool only for Chinese users, nor only for English users — neither side has to accommodate
+the other’s language. The UI follows the system language and can be switched at any time; the Chinese and
+English READMEs are equivalent; and the engines cover both the strongest Chinese model family (Qwen3-ASR)
+and the most widely used one worldwide (Whisper).
+
+## Maintenance and feedback
+
+This is a personal project, and it will be maintained: upstream models and dependencies will be tracked,
+bugs fixed, and every issue read. The model ecosystem moves fast, so engine support will follow it — but
+there is no promised roadmap or 24-hour response time. What you can expect is: “reported, read, fixed when
+possible.”
+
+Chinese users can open issues in Chinese directly — no need to translate first. Documentation and UI are
+bilingual. This is a project led by a Chinese developer, and Chinese feedback is welcome, not a tolerated
+exception.
 
 ## How it works
 
