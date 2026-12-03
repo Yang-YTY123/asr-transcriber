@@ -313,6 +313,7 @@
   "设备：检测中…": "Device: detecting…",
   "识别完成": "Recognition done",
   "识别完成第 %d/%d 块：%.1fs 音频，%d 条片段": "Transcribed chunk %d/%d: %.1fs audio, %d segment(s)",
+  "该模型架构需要扩展适配器": "This model architecture needs an adapter extension",
   "语言": "Language",
   "语音检测（长音频切块）": "Voice activity detection (chunking long audio)",
   "说话人分离：为未来模型预留，管道只依赖角色接口": "Speaker diarization: reserved for future models; the pipeline only depends on the role interface",

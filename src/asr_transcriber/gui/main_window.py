@@ -196,7 +196,7 @@ class MainWindow(QMainWindow):
                 available = False
             options.append((spec.engine_id, spec.localized_name, available, True))
         for engine_id, display_name, reason in registry.invalid_overrides():
-            label = tr("{name}（配置无效：{reason}）", name=display_name, reason=reason)
+            label = tr("{name}（配置无效：{reason}）", name=display_name, reason=tr(reason))
             options.append((engine_id, label, True, False))
         return options
 

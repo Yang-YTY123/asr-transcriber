@@ -86,7 +86,7 @@ def test_invalid_override_is_listed_not_dropped() -> None:
     registry.reload_overrides()
     invalid = {item[0]: item for item in registry.invalid_overrides()}
     assert "custom-broken" in invalid
-    assert "适配器未注册" in invalid["custom-broken"][2]
+    assert "该模型架构需要扩展适配器" in invalid["custom-broken"][2]
 
 
 def test_ensure_model_accepts_local_directory(fake_model: Path, tmp_path: Path) -> None:

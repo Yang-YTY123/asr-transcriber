@@ -122,7 +122,7 @@ def _load_overrides() -> None:
             register_spec(spec)
             log.info("已加载自定义引擎：%s（%s）", spec.engine_id, spec.model_id)
         except (KeyError, TypeError) as exc:
-            reason = f"缺少有效配置：{exc}" if not isinstance(exc, KeyError) else "适配器未注册"
+            reason = f"缺少有效配置：{exc}" if not isinstance(exc, KeyError) else "该模型架构需要扩展适配器"
             _INVALID_OVERRIDES.append((engine_id, display_name, reason))
             log.warning("跳过无效的自定义引擎配置 %s：%s", item, exc)
 
