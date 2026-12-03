@@ -16,6 +16,8 @@ subtitles and a model-agnostic pipeline.
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#requirements-and-limits)
 
+![Demo: drop a video, watch real progress, read the subtitles — 2× speed](docs/screenshots/demo.gif)
+
 | English UI | 中文界面 |
 | --- | --- |
 | ![English UI: drop zone, task list, preview pane, history sidebar](docs/screenshots/main-window-en.png) | ![主界面：拖拽区、任务列表、转录预览、历史侧栏](docs/screenshots/main-window.png) |

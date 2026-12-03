@@ -14,6 +14,8 @@
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#系统要求与限制)
 
+![演示：拖入视频 → 真实进度推进 → 字幕预览（2 倍速）](docs/screenshots/demo.gif)
+
 | 中文界面 | English UI |
 | --- | --- |
 | ![主界面：拖拽区、任务列表、转录预览、历史侧栏](docs/screenshots/main-window.png) | ![English UI: drop zone, task list, preview pane, history sidebar](docs/screenshots/main-window-en.png) |
