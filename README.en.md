@@ -24,10 +24,12 @@ subtitles and a model-agnostic pipeline.
 
 ## What it is
 
-ASR Transcriber is a drag-and-drop desktop app that turns media files into text. Drop `mp4 / mkv / mov /
-avi / mp3 / wav / m4a / flac / aac / ogg` into the window and it extracts the audio, chunks it on silence,
-transcribes, aligns timestamps and writes `txt` (and optional `srt`) to the folder you choose. Everything
-runs on your machine — no account, no upload, no command line.
+ASR Transcriber is a drag-and-drop Windows desktop app for offline speech-to-text and subtitle
+generation. Drop `mp4 / mkv / mov / avi / mp3 / wav / m4a / flac / aac / ogg` into the window and it
+extracts the audio, chunks it on silence, transcribes, aligns timestamps and writes `txt` (and optional
+`srt`) to the folder you choose. It is a Whisper GUI and a Qwen3-ASR front end in one — one-click switch
+between Qwen3-ASR and faster-whisper (large-v3-turbo / large-v3), fully local: no account, no upload,
+no command line.
 
 It targets three concrete problems:
 
