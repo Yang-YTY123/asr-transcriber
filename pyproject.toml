@@ -1,6 +1,6 @@
 [project]
 name = "asr-transcriber"
-version = "0.1.0"
+version = "0.1.1"
 description = "拖进来就能转写：一款开箱即用的 Windows 桌面音视频转文字工具（Qwen3-ASR / faster-whisper 双引擎）"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

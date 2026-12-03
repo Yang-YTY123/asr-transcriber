@@ -7,6 +7,6 @@
 - ``asr_transcriber.gui``       ：PySide6 + qfluentwidgets 桌面界面
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 APP_NAME = "asr-transcriber"
 APP_DISPLAY_NAME = "ASR Transcriber"

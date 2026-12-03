@@ -1,0 +1,170 @@
+[
+  {
+    "query": "语音转文字",
+    "total": 1559,
+    "rank": null,
+    "top5": [
+      "opensourceteams/google-sdk-speech-to-text",
+      "suifengqjn/IOS10Speech",
+      "wangwangit/tts",
+      "weineng-zhou/text2voice",
+      "Renovamen/Speech-and-Text"
+    ]
+  },
+  {
+    "query": "开源 语音转文字 GUI",
+    "total": 1,
+    "rank": 1,
+    "top5": [
+      "Yang-YTY123/asr-transcriber"
+    ]
+  },
+  {
+    "query": "离线 转录 whisper",
+    "total": 10,
+    "rank": 5,
+    "top5": [
+      "oddmeta/oddasr",
+      "RichardCW-git/obsidian-xhs-voice-note",
+      "WonderSpaceTech/Alfred-Classic",
+      "xixixixi44/language-learning-tool",
+      "Yang-YTY123/asr-transcriber"
+    ]
+  },
+  {
+    "query": "字幕生成 离线",
+    "total": 18,
+    "rank": 13,
+    "top5": [
+      "v3ucn/Modelscope_Faster_Whisper_Multi_Subtitle",
+      "NINIYOYYO/NeMo-ASR-GUI",
+      "yangjinduo/E-SubDub",
+      "T2887/NihonSubs",
+      "renguifeng/autosub"
+    ]
+  },
+  {
+    "query": "offline transcription gui",
+    "total": 52,
+    "rank": 33,
+    "top5": [
+      "aTrainTranscription/aTrain",
+      "arashsajjadi/ai-powered-video-analyzer",
+      "rockbenben/funasr-subtitle",
+      "Milomilo777/whisper-transcriber-suite",
+      "woodess/dsh-voice-input"
+    ]
+  },
+  {
+    "query": "whisper gui auto download model",
+    "total": 2,
+    "rank": 2,
+    "top5": [
+      "cbro33/Faster-Whisper-XXL-GUI",
+      "Yang-YTY123/asr-transcriber"
+    ]
+  },
+  {
+    "query": "speech to text offline windows",
+    "total": 400,
+    "rank": null,
+    "top5": [
+      "amicalhq/amical",
+      "timoncool/speech-studio",
+      "light-cloud-com/out-loud",
+      "primaprashant/awesome-voice-typing",
+      "mirbehnam/Kokoro-TTS-windows"
+    ]
+  },
+  {
+    "query": "video to text subtitle generator",
+    "total": 33,
+    "rank": null,
+    "top5": [
+      "HackerLion123/subtitles_generator",
+      "groundcat/Google-AI-video-transcribe-subtitle-generator",
+      "himu23369/Video-Subtitle-Generator",
+      "nick227/subtitle-generator",
+      "BhanukaUOM/Video-Subtitle-Generator"
+    ]
+  },
+  {
+    "query": "语音转文字 离线",
+    "total": 69,
+    "rank": 57,
+    "top5": [
+      "fxy2311-youyou/expression-trainer",
+      "Evil0ctal/Douyin_TikTok_Download_API",
+      "jianchang512/realtime-stt",
+      "buxuku/SmartSub",
+      "X-T-E-R/whisper-GUI"
+    ]
+  },
+  {
+    "query": "语音转文字 字幕",
+    "total": 30,
+    "rank": 20,
+    "top5": [
+      "buxuku/SmartSub",
+      "bingsanyu/feishu_minutes",
+      "beingaigital/bili2text",
+      "adolescen-he/bilibili-video-transcriber",
+      "mcaishao123/ComfyUI-Whisper"
+    ]
+  },
+  {
+    "query": "语音转文字 windows",
+    "total": 48,
+    "rank": 30,
+    "top5": [
+      "gtppoplp/WhisperDesktop",
+      "buxuku/SmartSub",
+      "zhuzhangxue/wechat-chat-export",
+      "HCID274/JianYan",
+      "starsidin/Whisper-bubble-transcriber"
+    ]
+  },
+  {
+    "query": "语音转文字 gui",
+    "total": 8,
+    "rank": 4,
+    "top5": [
+      "X-T-E-R/whisper-GUI",
+      "yueliangshi/WhisperGUI",
+      "Wuhu-Xin/MyTranscriber",
+      "Yang-YTY123/asr-transcriber",
+      "parckmarck/whisper-transcriber"
+    ]
+  },
+  {
+    "query": "开源 语音转文字 gui",
+    "total": 1,
+    "rank": 1,
+    "top5": [
+      "Yang-YTY123/asr-transcriber"
+    ]
+  },
+  {
+    "query": "whisper gui",
+    "total": 798,
+    "rank": null,
+    "top5": [
+      "CheshireCC/faster-whisper-GUI",
+      "schibsted/WAAS",
+      "Pikurrot/whisper-gui",
+      "ADT109119/WhisperGUI",
+      "phongthanhbuiit/whisper-realtime-gui"
+    ]
+  },
+  {
+    "query": "topic:whisper-gui",
+    "total": 4,
+    "rank": 4,
+    "top5": [
+      "Milomilo777/whisper-transcriber-suite",
+      "BlackPencil-69/local-subs-generator",
+      "matyash12/PrivateWhisper",
+      "Yang-YTY123/asr-transcriber"
+    ]
+  }
+]
