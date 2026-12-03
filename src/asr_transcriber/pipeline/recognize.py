@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from asr_transcriber.core.errors import TaskCancelled
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import AudioClip, Segment
 from asr_transcriber.engines.base import AsrEngine
 from asr_transcriber.pipeline import wavio
@@ -76,7 +77,7 @@ def run(
         clip = AudioClip(path=clip_path, offset=chunk.start, duration=chunk.duration)
         chunk_start = chunk.start
         chunk_duration = chunk.duration
-        chunk_label = f"正在识别第 {index + 1}/{len(chunks)} 块"
+        chunk_label = tr("正在识别第 {arg}/{arg2} 块", arg=index + 1, arg2=len(chunks))
 
         def forward_progress(
             seconds: float,
@@ -108,9 +109,9 @@ def run(
 
         processed += chunk.duration
         if on_chunk is not None:
-            on_chunk(processed, total, f"第 {index + 1}/{len(chunks)} 块")
+            on_chunk(processed, total, tr("第 {arg}/{arg2} 块", arg=index + 1, arg2=len(chunks)))
         log.info(
-            "识别完成第 %d/%d 块：%.1fs 音频，%d 条片段",
+            tr(tr("识别完成第 %d/%d 块：%.1fs 音频，%d 条片段")),
             index + 1,
             len(chunks),
             chunk.duration,

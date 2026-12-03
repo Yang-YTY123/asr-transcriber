@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.engines.base import module_available
 from asr_transcriber.roles.base import RoleContext, RoleSpec
 
@@ -12,9 +13,9 @@ log = logging.getLogger(__name__)
 ALIGNER = "aligner"
 
 ROLE_DESCRIPTIONS: dict[str, str] = {
-    ALIGNER: "时间轴对齐：给没有原生时间戳的引擎补词/字级时间轴，用于 SRT 导出",
-    "diarizer": "说话人分离：为未来模型预留，管道只依赖角色接口",
-    "punctuator": "标点与格式化：为未来模型预留",
+    ALIGNER: tr("时间轴对齐：给没有原生时间戳的引擎补词/字级时间轴，用于 SRT 导出"),
+    "diarizer": tr("说话人分离：为未来模型预留，管道只依赖角色接口"),
+    "punctuator": tr("标点与格式化：为未来模型预留"),
 }
 
 _ROLES: dict[str, dict[str, RoleSpec]] = {}
@@ -49,7 +50,7 @@ def get_spec(role: str, role_id: str) -> RoleSpec:
     try:
         return _ROLES[role][role_id]
     except KeyError as exc:
-        raise KeyError(f"未注册的角色实现：{role}/{role_id}") from exc
+        raise KeyError(tr("未注册的角色实现：{role}/{role_id}", role=role, role_id=role_id)) from exc
 
 
 def role_available(role: str, role_id: str) -> bool:

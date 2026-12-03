@@ -40,6 +40,29 @@ def app_home() -> Path:
     return Path.home() / f".{APP_NAME}"
 
 
+def project_root() -> Path:
+    """源码/便携目录（包含 ``pyproject.toml`` 与 ``.tools`` 的那一层）。
+
+    从 ``src/asr_transcriber/core/paths.py`` 上溯四级；打包成 wheel 安装时也
+    能定位到安装目录，不会把路径写死。
+    """
+    return Path(__file__).resolve().parents[3]
+
+
+def portable_ffmpeg_dir() -> Path:
+    """bootstrap 下载的便携 ffmpeg 所在目录（``.tools/ffmpeg/bin``）。"""
+    return project_root() / ".tools" / "ffmpeg" / "bin"
+
+
+def tools_dir() -> Path:
+    """项目内工具目录（uv、wheel 缓存、便携 ffmpeg、日志）。"""
+    override = os.environ.get("ASR_TRANSCRIBER_TOOLS_DIR")
+    if override:
+        return Path(override).expanduser().resolve()
+    return project_root() / ".tools"
+
+
+
 def config_path() -> Path:
     return app_home() / "config.json"
 
@@ -70,7 +93,9 @@ def default_output_dir() -> Path:
     override = os.environ.get(OUTPUT_DIR_ENV)
     if override:
         return Path(override).expanduser().resolve()
-    return _documents_dir() / "ASR 转录结果"
+    from asr_transcriber.core.i18n import tr
+
+    return _documents_dir() / tr("ASR 转录结果")
 
 
 def ensure_dir(path: Path) -> Path:
@@ -108,15 +133,17 @@ def human_duration(seconds: float | None) -> str:
 
 
 def human_seconds(seconds: float | None) -> str:
-    """把秒数格式化为带单位的可读文本（用于耗时汇总）。"""
+    """把秒数格式化为带单位的可读文本（用于耗时汇总），随界面语言翻译。"""
+    from asr_transcriber.core.i18n import tr
+
     if seconds is None:
         return "--"
     seconds = max(0.0, float(seconds))
     if seconds < 60:
-        return f"{seconds:.1f} 秒"
+        return f"{seconds:.1f} {tr('秒')}"
     total = round(seconds)
     m, s = divmod(total, 60)
     if m < 60:
-        return f"{m} 分 {s} 秒"
+        return f"{m} {tr('分')} {s} {tr('秒')}"
     h, m = divmod(m, 60)
-    return f"{h} 小时 {m} 分"
+    return f"{h} {tr('小时')} {m} {tr('分')}"

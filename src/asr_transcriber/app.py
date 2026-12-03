@@ -53,6 +53,11 @@ def create_app(argv: list[str] | None = None):  # type: ignore[no-untyped-def]
 def main(argv: list[str] | None = None) -> int:
     """GUI 主函数；返回进程退出码。"""
     config = AppConfig.load()
+    from asr_transcriber.core.i18n import apply_language, tr
+
+    if apply_language(config):
+        # 首次判定结果立即落盘：重装/删配置才会再次跟随系统语言
+        config.save()
     configure_hf_environment(
         model_dir=config.resolved_model_dir(),
         endpoint=config.hf_endpoint,
@@ -74,8 +79,8 @@ def main(argv: list[str] | None = None) -> int:
 
             QMessageBox.critical(
                 window,
-                "程序出错",
-                f"{exc_type.__name__}: {exc_value}\n\n详细信息已写入日志文件。",
+                tr("程序出错"),
+                tr("{name}: {error}\n\n详细信息已写入日志文件。", name=exc_type.__name__, error=exc_value),
             )
         except Exception:  # pragma: no cover
             pass

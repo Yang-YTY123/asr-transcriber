@@ -37,10 +37,12 @@ LANGUAGE_NAMES: dict[str, str] = {
 
 
 def language_display(code: str | None) -> str:
-    """把语言代码转成界面展示文本。"""
+    """把语言代码转成界面展示文本（随界面语言翻译）。"""
+    from asr_transcriber.core.i18n import tr
+
     if not code:
-        return "未知"
-    return LANGUAGE_NAMES.get(code, code)
+        return tr("未知")
+    return tr(LANGUAGE_NAMES.get(code, code))
 
 
 def new_task_id() -> str:
@@ -60,14 +62,18 @@ class TaskStatus(StrEnum):
 
     @property
     def label(self) -> str:
-        return {
-            TaskStatus.QUEUED: "排队中",
-            TaskStatus.PREPROCESSING: "预处理中",
-            TaskStatus.TRANSCRIBING: "转录中",
-            TaskStatus.COMPLETED: "已完成",
-            TaskStatus.FAILED: "失败",
-            TaskStatus.CANCELLED: "已取消",
-        }[self]
+        from asr_transcriber.core.i18n import tr
+
+        return tr(
+            {
+                TaskStatus.QUEUED: "排队中",
+                TaskStatus.PREPROCESSING: "预处理中",
+                TaskStatus.TRANSCRIBING: "转录中",
+                TaskStatus.COMPLETED: "已完成",
+                TaskStatus.FAILED: "失败",
+                TaskStatus.CANCELLED: "已取消",
+            }[self]
+        )
 
 
 @dataclass(frozen=True)

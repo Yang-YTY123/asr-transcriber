@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from asr_transcriber.core.errors import DependencyMissingError, EngineLoadError
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import (
     AudioClip,
     EngineCapabilities,
@@ -77,7 +78,7 @@ class FasterWhisperEngine(AsrEngine):
             max_audio_seconds=None,
             supports_word_timestamps=True,
             is_gpu_accelerated=self.context.device.is_gpu,
-            notes="原生时间戳；小语种覆盖更广，中文准确率通常低于 Qwen3-ASR。",
+            notes=tr(tr("原生时间戳；小语种覆盖更广，中文准确率通常低于 Qwen3-ASR。")),
         )
 
     # ---- 生命周期 --------------------------------------------------------
@@ -113,7 +114,7 @@ class FasterWhisperEngine(AsrEngine):
 
         for device, compute_type in attempts:
             log.info(
-                "加载 faster-whisper：%s（device=%s, compute_type=%s）",
+                tr(tr("加载 faster-whisper：%s（device=%s, compute_type=%s）")),
                 self.spec.model_id,
                 device,
                 compute_type,
@@ -127,14 +128,14 @@ class FasterWhisperEngine(AsrEngine):
                     cpu_threads=0,
                 )
                 if use_gpu and device == "cpu":
-                    self.runtime_note = "GPU 初始化失败（通常是缺少 cuDNN），已自动回退 CPU int8。"
+                    self.runtime_note = tr(tr("GPU 初始化失败（通常是缺少 cuDNN），已自动回退 CPU int8。"))
                     log.warning(self.runtime_note)
                 return
             except Exception as exc:  # pragma: no cover - 取决于驱动
                 last_error = exc
                 log.warning("faster-whisper 以 %s/%s 加载失败：%s", device, compute_type, exc)
 
-        raise EngineLoadError("faster-whisper 模型加载失败", detail=str(last_error))
+        raise EngineLoadError(tr(tr("faster-whisper 模型加载失败")), detail=str(last_error))
 
     def _release(self) -> None:
         self._model = None
@@ -185,12 +186,12 @@ class FasterWhisperEngine(AsrEngine):
                     )
                 )
                 if progress and audio.duration > 0:
-                    progress(min(audio.duration, float(seg.end)), "转写中")
+                    progress(min(audio.duration, float(seg.end)), tr(tr("转写中")))
         except Exception as exc:
-            raise EngineLoadError("faster-whisper 推理失败", detail=str(exc)) from exc
+            raise EngineLoadError(tr(tr("faster-whisper 推理失败")), detail=str(exc)) from exc
 
         if progress:
-            progress(audio.duration, "转写完成")
+            progress(audio.duration, tr(tr("转写完成")))
 
         detected = getattr(info, "language", None)
         return TranscriptResult(

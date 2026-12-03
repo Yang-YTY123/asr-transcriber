@@ -33,6 +33,8 @@ class AppConfig:
     output_dir: str = ""
     model_dir: str = ""
     language_mode: str = "auto"
+    #: 界面语言（zh/en）；空串表示尚未判定，首次启动时按系统语言写入
+    ui_language: str = ""
     srt_enabled: bool = True
     device: str = "auto"
     hf_endpoint: str = DEFAULT_HF_ENDPOINT
@@ -79,6 +81,8 @@ class AppConfig:
         """修正非法值，避免坏配置让 GUI 崩溃。"""
         if self.language_mode not in LANGUAGE_MODES:
             self.language_mode = "auto"
+        if self.ui_language not in ("", "zh", "en"):
+            self.ui_language = ""
         if self.theme not in THEMES:
             self.theme = "dark"
         if self.device not in DEVICE_CHOICES:
