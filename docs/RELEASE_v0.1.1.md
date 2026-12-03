@@ -51,8 +51,8 @@ large-v3-turbo / large-v3；想要 Qwen 的准确率还是 Whisper 的熟悉度�
 ## 校验
 
 ```text
-SHA256   F523D1A713A9CAC46027FC622EDD140746E4D9780B6F3574767A034E5433A7E4
-文件大小  1,226,960 字节
+SHA256   BD026F59C0748928D6E4C8EE88AD6C11BA558033F2C66707CD144B9F02C49C4D
+文件大小  1,228,463 字节
 ```
 
 下载后可在 PowerShell 里核对：
@@ -60,5 +60,7 @@ SHA256   F523D1A713A9CAC46027FC622EDD140746E4D9780B6F3574767A034E5433A7E4
 ```powershell
 Get-FileHash .\asr-transcriber-0.1.1-source.zip -Algorithm SHA256
 ```
+
+包内 `pyproject.toml` 与 `asr_transcriber.__version__` 均为 `0.1.1`。
 
 完整变更：[v0.1.0...v0.1.1](https://github.com/Yang-YTY123/asr-transcriber/compare/v0.1.0...v0.1.1)
