@@ -34,7 +34,7 @@
   {
     "query": "字幕生成 离线",
     "total": 18,
-    "rank": 13,
+    "rank": 16,
     "top5": [
       "v3ucn/Modelscope_Faster_Whisper_Multi_Subtitle",
       "NINIYOYYO/NeMo-ASR-GUI",
@@ -78,8 +78,8 @@
   },
   {
     "query": "video to text subtitle generator",
-    "total": 33,
-    "rank": null,
+    "total": 34,
+    "rank": 34,
     "top5": [
       "HackerLion123/subtitles_generator",
       "groundcat/Google-AI-video-transcribe-subtitle-generator",
@@ -91,7 +91,7 @@
   {
     "query": "语音转文字 离线",
     "total": 69,
-    "rank": 57,
+    "rank": 60,
     "top5": [
       "fxy2311-youyou/expression-trainer",
       "Evil0ctal/Douyin_TikTok_Download_API",
@@ -103,7 +103,7 @@
   {
     "query": "语音转文字 字幕",
     "total": 30,
-    "rank": 20,
+    "rank": 21,
     "top5": [
       "buxuku/SmartSub",
       "bingsanyu/feishu_minutes",
@@ -115,7 +115,7 @@
   {
     "query": "语音转文字 windows",
     "total": 48,
-    "rank": 30,
+    "rank": 33,
     "top5": [
       "gtppoplp/WhisperDesktop",
       "buxuku/SmartSub",
@@ -127,13 +127,13 @@
   {
     "query": "语音转文字 gui",
     "total": 8,
-    "rank": 4,
+    "rank": 5,
     "top5": [
       "X-T-E-R/whisper-GUI",
       "yueliangshi/WhisperGUI",
       "Wuhu-Xin/MyTranscriber",
-      "Yang-YTY123/asr-transcriber",
-      "parckmarck/whisper-transcriber"
+      "parckmarck/whisper-transcriber",
+      "Yang-YTY123/asr-transcriber"
     ]
   },
   {
