@@ -67,8 +67,8 @@ asr-transcriber-cli = "asr_transcriber.cli:main"
 asr-transcriber-gui = "asr_transcriber.app:main"
 
 [project.urls]
-Homepage = "https://github.com/REPLACE_ME/asr-transcriber"
-Repository = "https://github.com/REPLACE_ME/asr-transcriber"
+Homepage = "https://github.com/Yang-YTY123/asr-transcriber"
+Repository = "https://github.com/Yang-YTY123/asr-transcriber"
 
 [build-system]
 requires = ["hatchling>=1.25"]

@@ -22,15 +22,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from asr_transcriber.core import paths
+from asr_transcriber.core import i18n, paths
 from asr_transcriber.core.config import AppConfig
 from asr_transcriber.core.device import DeviceProfile, detect_device
 from asr_transcriber.core.env import configure_hf_environment
+from asr_transcriber.core.i18n import target_language_label, tr
 from asr_transcriber.core.models import TaskRecord, TaskStatus, language_display
 from asr_transcriber.engines import registry
 from asr_transcriber.engines.manager import EngineManager
 from asr_transcriber.gui.bridge import WorkerBridge
-from asr_transcriber.gui.dialogs import InstallDialog, LogDialog, SelfCheckDialog
+from asr_transcriber.gui.dialogs import AddModelDialog, InstallDialog, LogDialog, SelfCheckDialog
 from asr_transcriber.gui.flunet import COLORS, make_button, make_label
 from asr_transcriber.gui.widgets import DropZone, HistorySidebar, PreviewPanel, SettingsBar, TaskList
 from asr_transcriber.pipeline import decode
@@ -72,10 +73,10 @@ class MainWindow(QMainWindow):
         self.history = HistoryStore(max_entries=self.config.max_history)
         self.bridge = WorkerBridge()
         self._tasks: dict[str, TaskRecord] = {}
-        self._engine_names = {spec.engine_id: spec.display_name for spec in registry.list_specs()}
+        self._engine_names = {spec.engine_id: spec.localized_name for spec in registry.list_specs()}
         self._preview_task: TaskRecord | None = None
         self._preview_history: HistoryEntry | None = None
-        self._device_label = "设备：检测中…"
+        self._device_label = tr("设备：检测中…")
         self._closing = False
 
         self.engine_manager = EngineManager(
@@ -112,7 +113,8 @@ class MainWindow(QMainWindow):
 
     # ---- UI --------------------------------------------------------------
     def _build_ui(self) -> None:
-        self.setWindowTitle("ASR Transcriber · 音视频转文字")
+        self._engine_names = {spec.engine_id: spec.localized_name for spec in registry.list_specs()}
+        self.setWindowTitle(tr("ASR Transcriber · 音视频转文字"))
         self.setMinimumSize(QSize(1000, 680))
         self.resize(self.config.window_width, self.config.window_height)
 
@@ -130,7 +132,7 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         title = make_label("ASR Transcriber", "TitleLabel")
         subtitle = make_label(
-            "拖进来就能转写 · Qwen3-ASR / faster-whisper · 模型可切换，框架不用改",
+            tr("拖进来就能转写 · Qwen3-ASR / faster-whisper · 模型可切换，框架不用改"),
             "SubtitleLabel",
         )
         title_box = QVBoxLayout()
@@ -140,12 +142,15 @@ class MainWindow(QMainWindow):
         header.addLayout(title_box)
         header.addStretch(1)
 
-        self._selfcheck_button = make_button("环境自检")
-        self._selfcheck_button.setToolTip("检测 ffmpeg / CUDA / 模型权重，并一键修复")
-        self._log_button = make_button("日志")
-        self._history_button = make_button("隐藏历史")
+        self._selfcheck_button = make_button(tr("环境自检"))
+        self._selfcheck_button.setToolTip(tr("检测 ffmpeg / CUDA / 模型权重，并一键修复"))
+        self._log_button = make_button(tr("日志"))
+        self._language_button = make_button(target_language_label())
+        self._language_button.setToolTip(tr("切换界面语言"))
+        self._history_button = make_button(tr("隐藏历史"))
         header.addWidget(self._selfcheck_button)
         header.addWidget(self._log_button)
+        header.addWidget(self._language_button)
         header.addWidget(self._history_button)
         left.addLayout(header)
 
@@ -171,7 +176,7 @@ class MainWindow(QMainWindow):
 
         # 状态栏
         status = self.statusBar()
-        self._summary_label = QLabel("已完成 0/0")
+        self._summary_label = QLabel(tr("已完成 0/0"))
         self._device_status = QLabel(self._device_label)
         self._device_status.setStyleSheet(f"color: {COLORS['muted']};")
         status.addWidget(self._summary_label)
@@ -182,17 +187,25 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+L"), self, self._show_log_dialog)
         QShortcut(QKeySequence("F5"), self, self._run_self_check)
 
-    def _engine_options(self) -> list[tuple[str, str, bool]]:
-        options: list[tuple[str, str, bool]] = []
+    def _engine_options(self) -> list[tuple[str, str, bool, bool]]:
+        options: list[tuple[str, str, bool, bool]] = []
         for spec in registry.list_specs():
             try:
                 available = registry.engine_available(spec.engine_id)
             except Exception:
                 available = False
-            options.append((spec.engine_id, spec.display_name, available))
+            options.append((spec.engine_id, spec.localized_name, available, True))
+        for engine_id, display_name, reason in registry.invalid_overrides():
+            label = tr("{name}（配置无效：{reason}）", name=display_name, reason=reason)
+            options.append((engine_id, label, True, False))
         return options
 
     def _wire_signals(self) -> None:
+        # 语言切换会重建整个界面，这里先断开旧连接，避免同一信号触发两次。
+        try:
+            self.bridge.disconnect()
+        except (RuntimeError, TypeError):
+            pass
         self.drop_zone.filesDropped.connect(self._enqueue_paths)
         self.drop_zone.browseRequested.connect(self._pick_files)
         self.task_list.taskClicked.connect(self._open_task_preview)
@@ -205,8 +218,10 @@ class MainWindow(QMainWindow):
         self.preview.closeRequested.connect(self._close_preview)
 
         self.settings.settingsChanged.connect(self._on_settings_changed)
+        self.settings.addModelRequested.connect(self._add_custom_model)
         self._selfcheck_button.clicked.connect(self._run_self_check)
         self._log_button.clicked.connect(self._show_log_dialog)
+        self._language_button.clicked.connect(self._switch_language)
         self._history_button.clicked.connect(self._toggle_history)
 
         self.history_sidebar.previewRequested.connect(self._preview_history_entry)
@@ -225,9 +240,10 @@ class MainWindow(QMainWindow):
         self.bridge.queueIdle.connect(self._update_summary)
         self.bridge.deviceReady.connect(self._on_device_ready)
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._tick)
-        self._timer.start(1000)
+        if not hasattr(self, "_timer"):
+            self._timer = QTimer(self)
+            self._timer.timeout.connect(self._tick)
+            self._timer.start(1000)
 
     def _install_log_handler(self) -> None:
         self._log_handler = _BridgeLogHandler(self.bridge)
@@ -235,12 +251,54 @@ class MainWindow(QMainWindow):
 
     def _restore_state(self) -> None:
         self.history_sidebar.setVisible(self.config.history_visible)
-        self._history_button.setText("隐藏历史" if self.config.history_visible else "显示历史")
+        self._history_button.setText(tr("隐藏历史") if self.config.history_visible else tr("显示历史"))
+
+    def _switch_language(self) -> None:
+        """在中文/英文之间切换，并原地重建界面（不重启进程、不丢任务队列）。"""
+        new_language = "en" if i18n.language() == "zh" else "zh"
+        i18n.set_language(new_language)
+        self.config.ui_language = new_language
+        self.config.save()
+        self._rebuild_ui()
+
+    def _rebuild_ui(self) -> None:
+        """按当前语言重建控件；队列、历史与运行中的任务保持不变。"""
+        preview_task = self._preview_task.id if self._preview_task else None
+        preview_history = self._preview_history.id if self._preview_history else None
+        self._preview_task = None
+        self._preview_history = None
+
+        old = self.centralWidget()
+        self.setCentralWidget(QWidget())
+        if old is not None:
+            old.deleteLater()
+        status = self.statusBar()
+        for child in status.findChildren(QWidget):
+            child.setParent(None)
+            child.deleteLater()
+
+        self._build_ui()
+        self._wire_signals()
+        # bridge.disconnect() 会一并断开日志处理器，这里恢复，保证日志面板继续收到新日志。
+        self.bridge.logLine.connect(self._log_handler.emit)
+        for task in self._tasks.values():
+            self.task_list.add_task(task, self._engine_names.get(task.engine_id, task.engine_id))
+        self._restore_state()
+        self._refresh_history()
+        self._update_summary()
+        self._refresh_srt_availability()
+        self._device_status.setText(self._device_label)
+        if preview_task and preview_task in self._tasks:
+            self._open_task_preview(preview_task)
+        elif preview_history:
+            self._preview_history_entry(preview_history)
 
     # ---- 任务 ------------------------------------------------------------
     def _pick_files(self) -> None:
         patterns = " ".join(f"*{ext}" for ext in sorted(decode.SUPPORTED_EXTENSIONS))
-        files, _ = QFileDialog.getOpenFileNames(self, "选择音频或视频文件", "", f"音视频文件 ({patterns})")
+        files, _ = QFileDialog.getOpenFileNames(
+            self, tr("选择音频或视频文件"), "", tr("音视频文件 ({patterns})", patterns=patterns)
+        )
         if files:
             self._enqueue_paths(files)
 
@@ -256,7 +314,7 @@ class MainWindow(QMainWindow):
                 files.append(path)
 
         if not files:
-            self._toast("没有找到支持的文件（支持 mp4/mkv/mp3/wav/m4a/flac 等）")
+            self._toast(tr("没有找到支持的文件（支持 mp4/mkv/mp3/wav/m4a/flac 等）"))
             return
 
         engine_id = self.config.engine_id
@@ -274,8 +332,8 @@ class MainWindow(QMainWindow):
                 )
             except Exception as exc:  # pragma: no cover
                 log.exception("提交任务失败")
-                self._toast(f"提交失败：{exc}")
-        self._toast(f"已加入队列：{len(files)} 个文件")
+                self._toast(tr("提交失败：{error}", error=exc))
+        self._toast(tr("已加入队列：{count} 个文件", count=len(files)))
         self._update_summary()
 
     def _ensure_engine_dependencies(self, engine_id: str) -> bool:
@@ -287,14 +345,17 @@ class MainWindow(QMainWindow):
             return True
         spec = registry.get_spec(engine_id)
         box = QMessageBox(self)
-        box.setWindowTitle("缺少引擎依赖")
+        box.setWindowTitle(tr("缺少引擎依赖"))
         box.setIcon(QMessageBox.Icon.Question)
-        box.setText(f"引擎「{spec.display_name}」缺少组件：\n{', '.join(missing)}")
+        box.setText(tr("引擎「{engine}」缺少组件：\n{modules}", engine=spec.localized_name, modules=", ".join(missing)))
         box.setInformativeText(
-            f"是否现在自动安装 extras[{spec.extra}]？\n安装过程无需命令行，使用国内镜像下载。"
+            tr(
+                "是否现在自动安装 extras[{extra}]？\n安装过程无需命令行，使用国内镜像下载。",
+                extra=spec.extra,
+            )
         )
-        install_button = box.addButton("现在安装", QMessageBox.ButtonRole.AcceptRole)
-        skip_button = box.addButton("暂不安装", QMessageBox.ButtonRole.RejectRole)
+        install_button = box.addButton(tr("现在安装"), QMessageBox.ButtonRole.AcceptRole)
+        skip_button = box.addButton(tr("暂不安装"), QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is install_button:
             dialog = InstallDialog(spec.extra, self)
@@ -302,7 +363,7 @@ class MainWindow(QMainWindow):
             dialog.exec()
             self._refresh_engine_state()
             if not dialog.ok:
-                self._toast("依赖安装未完成，可稍后在任务失败处重试")
+                self._toast(tr("依赖安装未完成，可稍后在任务失败处重试"))
                 return False
             return True
         return box.clickedButton() is skip_button
@@ -326,17 +387,22 @@ class MainWindow(QMainWindow):
     def _on_task_message(self, task: TaskRecord, message: str) -> None:
         self.task_list.set_row_message(task.id, message)
         if task.status in (TaskStatus.PREPROCESSING, TaskStatus.TRANSCRIBING):
-            self.statusBar().showMessage(f"{task.file_name}：{message}", 4000)
+            self.statusBar().showMessage(tr("{name}：{message}", name=task.file_name, message=message), 4000)
 
     def _on_task_completed(self, task: TaskRecord) -> None:
         self.task_list.update_task(task, self._engine_names.get(task.engine_id, task.engine_id))
         self._refresh_history()
         if self._preview_task is not None and self._preview_task.id == task.id:
             self.preview.show_completed(task)
-        message = f"{task.file_name} 转录完成，共 {task.char_count} 字"
+        message = tr("{name} 转录完成，共 {count} 字", name=task.file_name, count=task.char_count)
         notify.notify(
-            "转录完成",
-            f"{task.file_name} · {task.char_count} 字 · {paths.human_duration(task.elapsed_seconds)}",
+            tr("转录完成"),
+            tr(
+                "{name} · {count} 字 · {elapsed}",
+                name=task.file_name,
+                count=task.char_count,
+                elapsed=paths.human_duration(task.elapsed_seconds),
+            ),
             enabled=self.config.notification_enabled,
         )
         notify.beep()
@@ -348,11 +414,13 @@ class MainWindow(QMainWindow):
         if self._preview_task is not None and self._preview_task.id == task.id:
             self.preview.show_failed(task)
         notify.notify(
-            "转录失败",
-            f"{task.file_name}：{task.error or '未知错误'}",
+            tr("转录失败"),
+            tr("{name}：{error}", name=task.file_name, error=task.error or tr("未知错误")),
             enabled=self.config.notification_enabled,
         )
-        self.statusBar().showMessage(f"任务失败：{task.file_name}（点击该行可查看原因并重试）", 10000)
+        self.statusBar().showMessage(
+            tr("任务失败：{name}（点击该行可查看原因并重试）", name=task.file_name), 10000
+        )
         self._update_summary()
 
     # ---- 预览 ------------------------------------------------------------
@@ -368,7 +436,7 @@ class MainWindow(QMainWindow):
         elif task.status == TaskStatus.FAILED:
             self.preview.show_failed(task)
         else:
-            self.statusBar().showMessage("任务完成后即可查看全文", 3000)
+            self.statusBar().showMessage(tr("任务完成后即可查看全文"), 3000)
 
     def _refresh_preview_for_task(self, task: TaskRecord) -> None:
         if task.status == TaskStatus.COMPLETED:
@@ -384,7 +452,7 @@ class MainWindow(QMainWindow):
 
     def _copy_preview(self) -> None:
         QApplication.clipboard().setText(self.preview.text())
-        self.statusBar().showMessage("已复制全文到剪贴板", 3000)
+        self.statusBar().showMessage(tr("已复制全文到剪贴板"), 3000)
 
     def _open_preview_file(self) -> None:
         if self._preview_task is not None:
@@ -406,14 +474,14 @@ class MainWindow(QMainWindow):
         try:
             outputs.reveal_in_explorer(Path(target))
         except Exception as exc:
-            QMessageBox.warning(self, "打开失败", str(exc))
+            QMessageBox.warning(self, tr("打开失败"), str(exc))
 
     def _open_task_file(self, task: TaskRecord) -> None:
         path = task.output_txt
         try:
             if path is None or not Path(path).exists():
                 if not task.text:
-                    raise FileNotFoundError("输出文件不存在，且没有可重新导出的文本快照")
+                    raise FileNotFoundError(tr("输出文件不存在，且没有可重新导出的文本快照"))
                 path = outputs.unique_output_path(
                     self.config.resolved_output_dir(), task.source_path.stem, ".txt"
                 )
@@ -422,7 +490,7 @@ class MainWindow(QMainWindow):
                 self._refresh_history()
             outputs.open_file(Path(path))
         except Exception as exc:
-            QMessageBox.warning(self, "打开失败", str(exc))
+            QMessageBox.warning(self, tr("打开失败"), str(exc))
 
     def _open_history_file(self, entry: HistoryEntry) -> None:
         try:
@@ -435,20 +503,22 @@ class MainWindow(QMainWindow):
                 entry.output_txt = str(path)
                 self.history.save()
                 self._refresh_history()
-                self.statusBar().showMessage(f"已从历史快照重新导出：{path.name}", 6000)
+                self.statusBar().showMessage(tr("已从历史快照重新导出：{name}", name=path.name), 6000)
             outputs.open_file(path)
         except Exception as exc:
-            QMessageBox.warning(self, "打开失败", str(exc))
+            QMessageBox.warning(self, tr("打开失败"), str(exc))
 
     def _retry_preview(self) -> None:
         if self._preview_task is None:
             return
         task = self._preview_task
         if not task.source_path.is_file():
-            QMessageBox.warning(self, "无法重试", f"源文件不存在：{task.source_path}")
+            QMessageBox.warning(
+                self, tr("无法重试"), tr("源文件不存在：{source}", source=task.source_path)
+            )
             return
         self.queue.submit_record(task)
-        self.statusBar().showMessage(f"已重新排队：{task.file_name}", 4000)
+        self.statusBar().showMessage(tr("已重新排队：{name}", name=task.file_name), 4000)
         self.preview.hide()
 
     def _install_extra_dialog(self, extra: str) -> None:
@@ -457,7 +527,9 @@ class MainWindow(QMainWindow):
         dialog.exec()
         self._refresh_engine_state()
         if dialog.ok:
-            self.statusBar().showMessage(f"extras[{extra}] 安装完成，可点击重试", 6000)
+            self.statusBar().showMessage(
+                tr("extras[{extra}] 安装完成，可点击重试", extra=extra), 6000
+            )
 
     # ---- 历史 ------------------------------------------------------------
     def _refresh_history(self) -> None:
@@ -474,9 +546,9 @@ class MainWindow(QMainWindow):
         meta = " · ".join(
             [
                 language,
-                f"{entry.char_count} 字",
-                f"音频 {paths.human_duration(entry.duration)}",
-                f"耗时 {paths.human_duration(entry.elapsed_seconds)}",
+                tr("{count} 字", count=entry.char_count),
+                tr("音频 {duration}", duration=paths.human_duration(entry.duration)),
+                tr("耗时 {duration}", duration=paths.human_duration(entry.elapsed_seconds)),
                 time.strftime("%Y-%m-%d %H:%M", time.localtime(entry.finished_at or entry.queued_at)),
             ]
         )
@@ -493,7 +565,7 @@ class MainWindow(QMainWindow):
         try:
             outputs.reveal_in_explorer(target)
         except Exception as exc:
-            QMessageBox.warning(self, "定位失败", str(exc))
+            QMessageBox.warning(self, tr("定位失败"), str(exc))
 
     def _retry_history_entry(self, entry_id: str) -> None:
         entry = self.history.get(entry_id)
@@ -501,7 +573,9 @@ class MainWindow(QMainWindow):
             return
         source = Path(entry.source_path)
         if not source.is_file():
-            QMessageBox.warning(self, "无法重新识别", f"源文件已不存在：\n{source}")
+            QMessageBox.warning(
+                self, tr("无法重新识别"), tr("源文件已不存在：\n{source}", source=source)
+            )
             return
         self.queue.submit(
             source,
@@ -509,7 +583,7 @@ class MainWindow(QMainWindow):
             language_mode=self.config.language_mode,
             media_kind=entry.media_kind,
         )
-        self.statusBar().showMessage(f"已重新排队：{entry.file_name}", 4000)
+        self.statusBar().showMessage(tr("已重新排队：{name}", name=entry.file_name), 4000)
 
     def _delete_history_entry(self, entry_id: str) -> None:
         entry = self.history.get(entry_id)
@@ -517,8 +591,11 @@ class MainWindow(QMainWindow):
             return
         confirm = QMessageBox.question(
             self,
-            "删除记录",
-            f"确定删除历史记录「{entry.file_name}」吗？\n（不会删除已输出的 txt/srt 文件）",
+            tr("删除记录"),
+            tr(
+                "确定删除历史记录「{name}」吗？\n（不会删除已输出的 txt/srt 文件）",
+                name=entry.file_name,
+            ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -527,7 +604,7 @@ class MainWindow(QMainWindow):
             self._refresh_history()
             if self._preview_history is not None and self._preview_history.id == entry_id:
                 self._close_preview()
-            self.statusBar().showMessage(f"已删除历史记录：{entry.file_name}", 5000)
+            self.statusBar().showMessage(tr("已删除历史记录：{name}", name=entry.file_name), 5000)
 
     # ---- 历史：删除文件 / 重命名 / 清空 -----------------------------------
     def _delete_entry_files(self, entry: HistoryEntry) -> tuple[int, int, int]:
@@ -554,13 +631,16 @@ class MainWindow(QMainWindow):
             return
         targets = "、".join(
             Path(raw).name for raw in (entry.output_txt, entry.output_srt) if raw
-        ) or "（无输出文件路径）"
+        ) or tr("（无输出文件路径）")
         confirm = QMessageBox.question(
             self,
-            "删除文件及记录",
-            f"确定删除「{entry.file_name}」及其输出文件吗？\n\n"
-            f"将删除：{targets}\n"
-            "删除后无法恢复；已有其他文件不受影响。",
+            tr("删除文件及记录"),
+            tr(
+                "确定删除「{name}」及其输出文件吗？\n\n将删除：{targets}\n"
+                "删除后无法恢复；已有其他文件不受影响。",
+                name=entry.file_name,
+                targets=targets,
+            ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -571,25 +651,29 @@ class MainWindow(QMainWindow):
         self._refresh_history()
         if self._preview_history is not None and self._preview_history.id == entry_id:
             self._close_preview()
-        message = f"已删除历史记录「{entry.file_name}」，并删除 {deleted} 个输出文件。"
+        message = tr(
+            "已删除历史记录「{name}」，并删除 {deleted} 个输出文件。",
+            name=entry.file_name,
+            deleted=deleted,
+        )
         if missing:
-            message += f"\n另有 {missing} 个文件未找到（可能已被移动或删除），记录已一并删除。"
+            message += tr("\n另有 {missing} 个文件未找到（可能已被移动或删除），记录已一并删除。", missing=missing)
         if failed:
-            message += f"\n有 {failed} 个文件删除失败，请手动处理。"
-        QMessageBox.information(self, "已删除", message)
+            message += tr("\n有 {failed} 个文件删除失败，请手动处理。", failed=failed)
+        QMessageBox.information(self, tr("已删除"), message)
 
     def _ask_clear_history_mode(self, count: int) -> str:
         """询问清空方式，返回 ``files`` / ``records`` / ``cancel``。"""
         box = QMessageBox(self)
-        box.setWindowTitle("清空历史记录")
+        box.setWindowTitle(tr("清空历史记录"))
         box.setIcon(QMessageBox.Icon.Question)
-        box.setText(f"共 {count} 条历史记录，清空后无法恢复。")
-        box.setInformativeText("请选择清空方式（输出目录中的 txt/srt 是否一起删除）：")
+        box.setText(tr("共 {count} 条历史记录，清空后无法恢复。", count=count))
+        box.setInformativeText(tr("请选择清空方式（输出目录中的 txt/srt 是否一起删除）："))
         delete_button = box.addButton(
-            "删除文件及历史记录", QMessageBox.ButtonRole.DestructiveRole
+            tr("删除文件及历史记录"), QMessageBox.ButtonRole.DestructiveRole
         )
-        keep_button = box.addButton("仅删除历史记录", QMessageBox.ButtonRole.AcceptRole)
-        cancel_button = box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        keep_button = box.addButton(tr("仅删除历史记录"), QMessageBox.ButtonRole.AcceptRole)
+        cancel_button = box.addButton(tr("取消"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel_button)
         box.exec()
         clicked = box.clickedButton()
@@ -602,7 +686,7 @@ class MainWindow(QMainWindow):
     def _clear_history(self) -> None:
         entries = self.history.entries()
         if not entries:
-            QMessageBox.information(self, "清空历史记录", "历史记录已经是空的。")
+            QMessageBox.information(self, tr("清空历史记录"), tr("历史记录已经是空的。"))
             return
         mode = self._ask_clear_history_mode(len(entries))
         if mode == "cancel":
@@ -621,29 +705,31 @@ class MainWindow(QMainWindow):
         self._refresh_history()
         self._close_preview()
 
-        message = f"已清空 {count} 条历史记录。"
+        message = tr("已清空 {count} 条历史记录。", count=count)
         if with_files:
-            message += f"同时删除 {deleted} 个输出文件。"
+            message += tr("同时删除 {deleted} 个输出文件。", deleted=deleted)
             if missing:
-                message += f"\n{missing} 个文件未找到（可能已被移动或删除）。"
+                message += tr("\n{missing} 个文件未找到（可能已被移动或删除）。", missing=missing)
             if failed:
-                message += f"\n{failed} 个文件删除失败，请手动处理。"
+                message += tr("\n{failed} 个文件删除失败，请手动处理。", failed=failed)
         else:
-            message += "输出文件已全部保留。"
-        QMessageBox.information(self, "清空完成", message)
+            message += tr("输出文件已全部保留。")
+        QMessageBox.information(self, tr("清空完成"), message)
 
     def _ask_rename_conflict(self, name: str) -> str:
         """同名文件时询问处理方式，返回 ``auto`` 或 ``cancel``。"""
         box = QMessageBox(self)
-        box.setWindowTitle("存在同名文件")
+        box.setWindowTitle(tr("存在同名文件"))
         box.setIcon(QMessageBox.Icon.Warning)
-        box.setText(f"输出目录中已存在「{name}」。")
+        box.setText(tr("输出目录中已存在「{name}」。", name=name))
         box.setInformativeText(
-            "不会覆盖已有文件：旧文件保持不动，也不会影响其他历史记录。\n"
-            "可以自动命名（新文件以「名称（1）」落盘并同步历史），或取消本次改名。"
+            tr(
+                "不会覆盖已有文件：旧文件保持不动，也不会影响其他历史记录。\n"
+                "可以自动命名（新文件以「名称（1）」落盘并同步历史），或取消本次改名。"
+            )
         )
-        auto_button = box.addButton("自动命名", QMessageBox.ButtonRole.AcceptRole)
-        cancel_button = box.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+        auto_button = box.addButton(tr("自动命名"), QMessageBox.ButtonRole.AcceptRole)
+        cancel_button = box.addButton(tr("取消"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel_button)
         box.exec()
         return "auto" if box.clickedButton() is auto_button else "cancel"
@@ -654,39 +740,42 @@ class MainWindow(QMainWindow):
             return
         if not entry.output_txt:
             QMessageBox.warning(
-                self, "无法重命名", "这条记录没有关联的输出文件，无法重命名。"
+                self, tr("无法重命名"), tr("这条记录没有关联的输出文件，无法重命名。")
             )
             return
         old_txt = Path(entry.output_txt)
         if not old_txt.exists():
             QMessageBox.warning(
                 self,
-                "无法重命名",
-                f"输出文件不存在：\n{old_txt}\n\n请先用「定位输出文件」确认文件位置。",
+                tr("无法重命名"),
+                tr(
+                    "输出文件不存在：\n{path}\n\n请先用「定位输出文件」确认文件位置。",
+                    path=old_txt,
+                ),
             )
             return
 
         new_name, ok = QInputDialog.getText(
             self,
-            "重命名",
-            "新的文件名（含扩展名，与资源管理器一致）：",
+            tr("重命名"),
+            tr("新的文件名（含扩展名，与资源管理器一致）："),
             text=entry.output_name,
         )
         if not ok:
             return
         name = str(new_name).strip()
         if not name:
-            QMessageBox.warning(self, "文件名无效", "文件名不能为空。")
+            QMessageBox.warning(self, tr("文件名无效"), tr("文件名不能为空。"))
             return
         invalid = any(ch in '<>:"/\\|?*' for ch in name) or name in {".", ".."}
         if invalid or any(ord(ch) < 32 for ch in name):
             QMessageBox.warning(
-                self, "文件名无效", "文件名包含 \\ / : * ? \" < > | 等非法字符，请修改后重试。"
+                self, tr("文件名无效"), tr("文件名包含 \\ / : * ? \" < > | 等非法字符，请修改后重试。")
             )
             return
         name = name.rstrip(" .")
         if not name:
-            QMessageBox.warning(self, "文件名无效", "文件名不能为空。")
+            QMessageBox.warning(self, tr("文件名无效"), tr("文件名不能为空。"))
             return
 
         target = old_txt.parent / name
@@ -701,7 +790,7 @@ class MainWindow(QMainWindow):
         try:
             new_txt, new_srt = outputs.rename_output(old_txt, old_srt, name)
         except Exception as exc:
-            QMessageBox.warning(self, "重命名失败", str(exc))
+            QMessageBox.warning(self, tr("重命名失败"), str(exc))
             return
 
         entry.file_name = new_txt.name
@@ -711,7 +800,7 @@ class MainWindow(QMainWindow):
         self._refresh_history()
         if self._preview_history is not None and self._preview_history.id == entry_id:
             self._preview_history_entry(entry_id)
-        self.statusBar().showMessage(f"已重命名为：{new_txt.name}", 6000)
+        self.statusBar().showMessage(tr("已重命名为：{name}", name=new_txt.name), 6000)
 
     # ---- 设置 ------------------------------------------------------------
     def _on_settings_changed(self) -> None:
@@ -732,9 +821,23 @@ class MainWindow(QMainWindow):
         self.settings.set_srt_available(self._srt_available())
 
     def _refresh_engine_state(self) -> None:
-        self._engine_names = {spec.engine_id: spec.display_name for spec in registry.list_specs()}
+        self._engine_names = {spec.engine_id: spec.localized_name for spec in registry.list_specs()}
         self.settings.refresh_engine_availability(self._engine_options())
         self._refresh_srt_availability()
+
+    def _add_custom_model(self) -> None:
+        dialog = AddModelDialog(self)
+        dialog.modelAdded.connect(self._on_custom_model_added)
+        dialog.exec()
+
+    def _on_custom_model_added(self, engine_id: str) -> None:
+        self.config.engine_id = engine_id
+        self.config.save()
+        self._refresh_engine_state()
+        self.settings.select_engine(engine_id)
+        spec = registry.get_spec(engine_id)
+        self._toast(tr("已添加自定义模型：{name}", name=spec.localized_name))
+        self._ensure_engine_dependencies(engine_id)
 
     # ---- 窗口动作 --------------------------------------------------------
     def _run_self_check(self) -> None:
@@ -753,19 +856,19 @@ class MainWindow(QMainWindow):
         self.history_sidebar.setVisible(visible)
         self.config.history_visible = visible
         self.config.save()
-        self._history_button.setText("隐藏历史" if visible else "显示历史")
+        self._history_button.setText(tr("隐藏历史") if visible else tr("显示历史"))
 
     def _first_run_wizard(self) -> None:
         if self.config.first_run_done or self._closing:
             return
         dialog = SelfCheckDialog(self.config, deep=True, parent=self)
-        dialog.setWindowTitle("首次启动自检")
+        dialog.setWindowTitle(tr("首次启动自检"))
         dialog.start_checks()
         dialog.exec()
         self.config.first_run_done = True
         self.config.save()
         self._refresh_engine_state()
-        self._toast("自检完成。把音视频文件拖进窗口即可开始转录。")
+        self._toast(tr("自检完成。把音视频文件拖进窗口即可开始转录。"))
 
     def _detect_device_async(self) -> None:
         preference = self.config.device
@@ -781,9 +884,9 @@ class MainWindow(QMainWindow):
 
     def _on_device_ready(self, profile: DeviceProfile | None) -> None:
         if profile is None:
-            self._device_status.setText("设备：未知")
+            self._device_status.setText(tr("设备：未知"))
             return
-        self._device_label = f"设备：{profile.label}"
+        self._device_label = tr("设备：{device}", device=profile.label)
         self._device_status.setText(self._device_label)
         if not profile.is_gpu:
             self.statusBar().showMessage(profile.slow_warning, 12000)
@@ -809,13 +912,16 @@ class MainWindow(QMainWindow):
             if task.status in (TaskStatus.PREPROCESSING, TaskStatus.TRANSCRIBING)
         )
         queued = self.queue.queued_count()
-        parts = [f"已完成 {completed}/{total}", f"累计耗时 {paths.human_seconds(elapsed)}"]
+        parts = [
+            tr("已完成 {done}/{total}", done=completed, total=total),
+            tr("累计耗时 {elapsed}", elapsed=paths.human_seconds(elapsed)),
+        ]
         if running:
-            parts.append(f"转录中 {running}")
+            parts.append(tr("转录中 {count}", count=running))
         if queued:
-            parts.append(f"队列 {queued}")
+            parts.append(tr("队列 {count}", count=queued))
         if failed:
-            parts.append(f"失败 {failed}")
+            parts.append(tr("失败 {count}", count=failed))
         if self._summary_label is not None:
             self._summary_label.setText(" · ".join(parts))
 
@@ -830,8 +936,8 @@ class MainWindow(QMainWindow):
         if active or self.queue.queued_count() > 0:
             confirm = QMessageBox.question(
                 self,
-                "退出确认",
-                "还有任务在处理中，退出将取消这些任务。确定要退出吗？",
+                tr("退出确认"),
+                tr("还有任务在处理中，退出将取消这些任务。确定要退出吗？"),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )

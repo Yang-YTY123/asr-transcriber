@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from asr_transcriber.core import paths
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import TaskRecord, TaskStatus, language_display
 from asr_transcriber.gui.flunet import (
     COLORS,
@@ -51,7 +52,7 @@ def _engine_display(engine_id: str) -> str:
     try:
         from asr_transcriber.engines import registry
 
-        return registry.get_spec(engine_id).display_name
+        return registry.get_spec(engine_id).localized_name
     except Exception:  # pragma: no cover - 仅用于展示
         return engine_id
 
@@ -102,16 +103,16 @@ class DropZone(QWidget):
 
         self._icon = make_label("🎬 🎵", "DropIcon")
         self._icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._title = make_label("把音频或视频拖到这里", "DropTitle")
+        self._title = make_label(tr("把音频或视频拖到这里"), "DropTitle")
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._hint = make_label(
-            "支持 mp4 / mkv / mov / avi / mp3 / wav / m4a / flac / aac / ogg · 可一次拖入多个文件",
+            tr("支持 mp4 / mkv / mov / avi / mp3 / wav / m4a / flac / aac / ogg · 可一次拖入多个文件"),
             "DropHint",
             wrap=True,
         )
         self._hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._sub = make_label(
-            "点击此处也可以选择文件 · 视频自动抽取音轨，无需任何设置",
+            tr("点击此处也可以选择文件 · 视频自动抽取音轨，无需任何设置"),
             "FaintLabel",
         )
         self._sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -259,12 +260,12 @@ class TaskRow(QFrame):
         self._icon.setText(_MEDIA_ICON.get(task.media_kind, "🎵"))
         self._name.setText(task.file_name)
 
-        meta_parts = [paths.human_duration(task.duration) if task.duration else "时长待探测"]
+        meta_parts = [paths.human_duration(task.duration) if task.duration else tr("时长待探测")]
         meta_parts.append(self._engine_name)
         language = task.result.language if task.result else None
         if language:
             meta_parts.append(language_display(language))
-        meta_parts.append(f"{task.char_count} 字" if task.char_count else "0 字")
+        meta_parts.append(tr("{count} 字", count=task.char_count) if task.char_count else tr("0 字"))
         self._meta.setText(" · ".join(part for part in meta_parts if part))
 
         self._times.setText(self._describe_times(task))
@@ -279,7 +280,7 @@ class TaskRow(QFrame):
 
         self._error.setVisible(task.status == TaskStatus.FAILED and bool(task.error))
         if task.status == TaskStatus.FAILED:
-            self._error.setText(task.error or "任务失败")
+            self._error.setText(task.error or tr("任务失败"))
             self.setToolTip(f"{task.error or ''}\n{task.error_detail or ''}".strip())
 
         in_progress = task.status in (TaskStatus.PREPROCESSING, TaskStatus.TRANSCRIBING)
@@ -298,14 +299,16 @@ class TaskRow(QFrame):
             if task.status == TaskStatus.PREPROCESSING and self._message:
                 self._progress_text.setText(self._message)
             else:
-                self._progress_text.setText(f"已处理 {processed} / 总 {total}")
+                self._progress_text.setText(tr("已处理 {processed} / 总 {total}", processed=processed, total=total))
             self._stall_timer.start()
         elif task.status == TaskStatus.COMPLETED:
             self._stall_timer.stop()
             self._leave_busy()
             self._progress_anim.stop()
             self._progress.setVisible(False)
-            self._progress_text.setText(f"用时 {paths.human_duration(task.elapsed_seconds)}")
+            self._progress_text.setText(
+                tr("用时 {elapsed}", elapsed=paths.human_duration(task.elapsed_seconds))
+            )
         else:
             self._stall_timer.stop()
             self._leave_busy()
@@ -357,13 +360,13 @@ class TaskRow(QFrame):
             return time.strftime("%H:%M:%S", time.localtime(value))
 
         parts = [
-            f"加入 {clock(task.queued_at)}",
-            f"开始 {clock(task.started_at)}",
-            f"结束 {clock(task.finished_at)}",
-            f"耗时 {paths.human_duration(task.elapsed_seconds)}",
+            tr("加入 {time}", time=clock(task.queued_at)),
+            tr("开始 {time}", time=clock(task.started_at)),
+            tr("结束 {time}", time=clock(task.finished_at)),
+            tr("耗时 {elapsed}", elapsed=paths.human_duration(task.elapsed_seconds)),
         ]
         if task.started_at is not None or task.status == TaskStatus.QUEUED:
-            parts.append(f"排队 {paths.human_duration(task.queued_seconds)}")
+            parts.append(tr("排队 {elapsed}", elapsed=paths.human_duration(task.queued_seconds)))
         return " · ".join(parts)
 
     def mouseReleaseEvent(self, event) -> None:  # type: ignore[no-untyped-def]
@@ -384,8 +387,8 @@ class TaskList(QWidget):
         layout.setSpacing(6)
 
         header = QHBoxLayout()
-        self._title = make_label("任务列表", "SubtitleLabel")
-        self._hint = make_label("拖入文件后自动开始", "FaintLabel")
+        self._title = make_label(tr("任务列表"), "SubtitleLabel")
+        self._hint = make_label(tr("拖入文件后自动开始"), "FaintLabel")
         header.addWidget(self._title)
         header.addStretch(1)
         header.addWidget(self._hint)
@@ -403,7 +406,7 @@ class TaskList(QWidget):
         self._scroll.setWidget(self._container)
         layout.addWidget(self._scroll, 1)
 
-        self._empty = make_label("还没有任务 · 拖入音视频文件开始转录", "FaintLabel")
+        self._empty = make_label(tr("还没有任务 · 拖入音视频文件开始转录"), "FaintLabel")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._rows_layout.insertWidget(0, self._empty)
 
@@ -481,7 +484,7 @@ class PreviewPanel(QFrame):
         title_font.setPointSize(title_font.pointSize() + 1)
         self._title.setFont(title_font)
         self._meta = make_label("", "MetaLabel")
-        self._close = make_button("收起", object_name="LinkButton")
+        self._close = make_button(tr("收起"), object_name="LinkButton")
         self._close.clicked.connect(self.closeRequested.emit)
         header.addWidget(self._title, 1)
         header.addWidget(self._meta)
@@ -491,15 +494,15 @@ class PreviewPanel(QFrame):
         self._text = QPlainTextEdit()
         self._text.setObjectName("PreviewText")
         self._text.setReadOnly(True)
-        self._text.setPlaceholderText("转录全文显示在这里")
+        self._text.setPlaceholderText(tr("转录全文显示在这里"))
         layout.addWidget(self._text, 1)
 
         self._actions = QHBoxLayout()
-        self._copy = make_button("复制全文", primary=True)
-        self._open = make_button("打开文件")
-        self._folder = make_button("打开所在文件夹")
-        self._retry = make_button("重试")
-        self._install = make_button("补装依赖")
+        self._copy = make_button(tr("复制全文"), primary=True)
+        self._open = make_button(tr("打开文件"))
+        self._folder = make_button(tr("打开所在文件夹"))
+        self._retry = make_button(tr("重试"))
+        self._install = make_button(tr("补装依赖"))
         self._copy.clicked.connect(self.copyRequested.emit)
         self._open.clicked.connect(self.openFileRequested.emit)
         self._folder.clicked.connect(self.openFolderRequested.emit)
@@ -521,27 +524,27 @@ class PreviewPanel(QFrame):
         estimated = bool(task.result and task.result.raw.get("estimated_timestamps"))
         meta = [
             language,
-            f"{task.char_count} 字",
-            f"音频 {paths.human_duration(task.duration)}",
-            f"耗时 {paths.human_duration(task.elapsed_seconds)}",
-            f"引擎 {_engine_display(task.engine_id)}",
+            tr("{count} 字", count=task.char_count),
+            tr("音频 {duration}", duration=paths.human_duration(task.duration)),
+            tr("耗时 {duration}", duration=paths.human_duration(task.elapsed_seconds)),
+            tr("引擎 {engine}", engine=_engine_display(task.engine_id)),
         ]
         if estimated:
-            meta.append("时间轴为估算")
+            meta.append(tr("时间轴为估算"))
         self._meta.setText(" · ".join(meta))
         self._text.setPlainText(task.text)
         self._show_only(self._copy, self._open, self._folder)
         self.show()
 
     def show_failed(self, task: TaskRecord) -> None:
-        self._title.setText(f"失败：{task.file_name}")
-        self._meta.setText(task.error or "任务失败")
+        self._title.setText(tr("失败：{name}", name=task.file_name))
+        self._meta.setText(task.error or tr("任务失败"))
         detail = task.error_detail or ""
-        self._text.setPlainText((task.error or "任务失败") + ("\n\n" + detail if detail else ""))
+        self._text.setPlainText((task.error or tr("任务失败")) + ("\n\n" + detail if detail else ""))
         self._show_only(self._retry, self._folder)
         if task.recovery_extra:
             self._install_extra = task.recovery_extra
-            self._install.setText(f"补装 extras[{task.recovery_extra}]")
+            self._install.setText(tr("补装 extras[{extra}]", extra=task.recovery_extra))
             self._install.show()
         self.show()
 
@@ -573,6 +576,7 @@ class SettingsBar(QFrame):
 
     settingsChanged = Signal()
     installRequested = Signal(str)
+    addModelRequested = Signal()
 
     def __init__(
         self,
@@ -592,30 +596,32 @@ class SettingsBar(QFrame):
         layout.setContentsMargins(14, 10, 14, 10)
         layout.setSpacing(14)
 
-        layout.addWidget(make_label("引擎", "MetaLabel"))
+        layout.addWidget(make_label(tr("引擎"), "MetaLabel"))
         self.engine_combo = make_combo()
-        for engine_id, display_name, available in engines:
-            suffix = "" if available else "（需补装依赖）"
-            self.engine_combo.addItem(f"{display_name}{suffix}", engine_id)
+        self._fill_engines(engines)
         layout.addWidget(self.engine_combo, 2)
+        self.add_model_button = make_button(tr("添加模型"))
+        self.add_model_button.setToolTip(tr("使用列表之外的模型（Hugging Face 或本地目录）"))
+        self.add_model_button.clicked.connect(self.addModelRequested.emit)
+        layout.addWidget(self.add_model_button)
 
-        layout.addWidget(make_label("输出目录", "MetaLabel"))
+        layout.addWidget(make_label(tr("输出目录"), "MetaLabel"))
         self.output_button = make_button("")
         self.output_button.setObjectName("PathButton")
-        self.output_button.setToolTip("点击选择输出目录")
+        self.output_button.setToolTip(tr("点击选择输出目录"))
         self.output_button.setMinimumWidth(240)
         self.output_button.clicked.connect(self._choose_output_dir)
         layout.addWidget(self.output_button, 2)
 
-        layout.addWidget(make_label("语言", "MetaLabel"))
+        layout.addWidget(make_label(tr("语言"), "MetaLabel"))
         self.language_combo = make_combo()
-        for code, name in (("auto", "自动检测"), ("zh", "强制中文"), ("en", "强制英文"), ("ja", "强制日文")):
+        for code, name in (("auto", tr("自动检测")), ("zh", tr("强制中文")), ("en", tr("强制英文")), ("ja", tr("强制日文"))):
             self.language_combo.addItem(name, code)
         layout.addWidget(self.language_combo)
 
         srt_wrap = QHBoxLayout()
         srt_wrap.setSpacing(6)
-        self.srt_label = make_label("SRT 时间轴", "MetaLabel")
+        self.srt_label = make_label(tr("SRT 时间轴"), "MetaLabel")
         self.srt_switch = ToggleSwitch()
         srt_wrap.addWidget(self.srt_label)
         srt_wrap.addWidget(self.srt_switch)
@@ -646,13 +652,31 @@ class SettingsBar(QFrame):
     def refresh(self, config, srt_available: bool) -> None:
         self._apply(config, srt_available)
 
+    def _fill_engines(self, engines: list[tuple[str, str, bool]]) -> None:
+        """填充引擎下拉框；配置无效的自定义模型以禁用项标出，不静默隐藏。"""
+        self.engine_combo.clear()
+        for option in engines:
+            engine_id, display_name, available = option[0], option[1], option[2]
+            enabled = bool(option[3]) if len(option) > 3 else True
+            suffix = "" if available else tr("（需补装依赖）")
+            self.engine_combo.addItem(f"{display_name}{suffix}", engine_id)
+            if not enabled:
+                model = self.engine_combo.model()
+                if model is not None:
+                    item = model.item(self.engine_combo.count() - 1)
+                    if item is not None:
+                        item.setEnabled(False)
+
+    def select_engine(self, engine_id: str) -> None:
+        """选中指定引擎（添加自定义模型后调用）。"""
+        index = self.engine_combo.findData(engine_id)
+        if index >= 0:
+            self.engine_combo.setCurrentIndex(index)
+
     def refresh_engine_availability(self, engines: list[tuple[str, str, bool]]) -> None:
         current = self.engine_combo.currentData()
         self.engine_combo.blockSignals(True)
-        self.engine_combo.clear()
-        for engine_id, display_name, available in engines:
-            suffix = "" if available else "（需补装依赖）"
-            self.engine_combo.addItem(f"{display_name}{suffix}", engine_id)
+        self._fill_engines(engines)
         index = self.engine_combo.findData(current)
         if index >= 0:
             self.engine_combo.setCurrentIndex(index)
@@ -670,17 +694,17 @@ class SettingsBar(QFrame):
         self.srt_switch.setEnabled(enabled)
         self.srt_label.setEnabled(enabled)
         if enabled:
-            self.srt_label.setToolTip("导出 .srt 字幕；无原生时间戳的引擎会自动启用对齐角色")
+            self.srt_label.setToolTip(tr("导出 .srt 字幕；无原生时间戳的引擎会自动启用对齐角色"))
             self._install_hint.setText("")
         else:
-            self.srt_label.setToolTip("当前引擎无原生时间戳且对齐器不可用，SRT 已禁用")
-            self._install_hint.setText("对齐器缺失，SRT 不可用")
+            self.srt_label.setToolTip(tr("当前引擎无原生时间戳且对齐器不可用，SRT 已禁用"))
+            self._install_hint.setText(tr("对齐器缺失，SRT 不可用"))
             self._install_hint.setStyleSheet(f"color: {COLORS['warning']}; font-size: 11px;")
 
     # ---- 交互 ------------------------------------------------------------
     def _choose_output_dir(self) -> None:
         start = str(self._config.resolved_output_dir())
-        chosen = QFileDialog.getExistingDirectory(self, "选择输出目录", start)
+        chosen = QFileDialog.getExistingDirectory(self, tr("选择输出目录"), start)
         if chosen:
             self._config.output_dir = chosen
             self.output_button.setText(self._short_path(chosen))
@@ -850,7 +874,7 @@ class HistoryItem(QFrame):
         icon.setFixedWidth(18)
         icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.name = HistoryNameLabel(entry.output_name)
-        self.toggle = QPushButton("展开")
+        self.toggle = QPushButton(tr("展开"))
         self.toggle.setObjectName("LinkButton")
         self.toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggle.setFlat(True)
@@ -864,9 +888,12 @@ class HistoryItem(QFrame):
         when = time.strftime(
             "%m-%d %H:%M", time.localtime(entry.finished_at or entry.queued_at)
         )
-        meta_text = (
-            f"{when} · {paths.human_duration(entry.duration)} · "
-            f"{language_display(entry.language)} · {entry.char_count} 字"
+        meta_text = tr(
+            "{when} · {duration} · {language} · {count} 字",
+            when=when,
+            duration=paths.human_duration(entry.duration),
+            language=language_display(entry.language),
+            count=entry.char_count,
         )
         self.meta = make_label(meta_text, "FaintLabel")
         self.meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -892,7 +919,7 @@ class HistoryItem(QFrame):
 
     def _sync_toggle(self) -> None:
         expanded = self.name.is_expanded()
-        self.toggle.setText("收起" if expanded else "展开")
+        self.toggle.setText(tr("收起") if expanded else tr("展开"))
         self.toggle.setVisible(expanded or self.name.overflowed())
 
     def resizeEvent(self, event) -> None:  # type: ignore[no-untyped-def]
@@ -923,14 +950,14 @@ class HistorySidebar(QFrame):
 
         header = QHBoxLayout()
         header.setSpacing(4)
-        header.addWidget(make_label("历史记录", "SubtitleLabel"))
+        header.addWidget(make_label(tr("历史记录"), "SubtitleLabel"))
         header.addStretch(1)
         self._count = make_label("0", "FaintLabel")
         header.addWidget(self._count)
         self._clear_button = self._make_clear_button()
         header.addWidget(self._clear_button)
         layout.addLayout(header)
-        layout.addWidget(make_label("单击重新预览，右键更多操作", "FaintLabel"))
+        layout.addWidget(make_label(tr("单击重新预览，右键更多操作"), "FaintLabel"))
 
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
@@ -945,7 +972,7 @@ class HistorySidebar(QFrame):
         self._scroll.setWidget(self._body)
         layout.addWidget(self._scroll, 1)
 
-        self._empty = make_label("完成的任务会出现在这里", "FaintLabel")
+        self._empty = make_label(tr("完成的任务会出现在这里"), "FaintLabel")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._empty)
 
@@ -955,13 +982,13 @@ class HistorySidebar(QFrame):
             from qfluentwidgets import FluentIcon, TransparentToolButton
 
             button = TransparentToolButton(FluentIcon.DELETE)
-            button.setToolTip("清空历史记录")
+            button.setToolTip(tr("清空历史记录"))
             button.setFixedSize(QSize(28, 28))
             button.clicked.connect(self.clearRequested.emit)
             return button
         except Exception:  # pragma: no cover - 没有 qfluentwidgets 时
-            button = make_button("清空", object_name="LinkButton")
-            button.setToolTip("清空历史记录")
+            button = make_button(tr("清空"), object_name="LinkButton")
+            button.setToolTip(tr("清空历史记录"))
             button.clicked.connect(self.clearRequested.emit)
             return button
 
@@ -987,11 +1014,11 @@ class HistorySidebar(QFrame):
     def _build_menu(self, entry_id: str) -> QMenu:
         """构建单条历史记录的右键菜单（顺序即产品约定，勿随意调整）。"""
         menu = QMenu(self)
-        menu.addAction("重新打开预览", lambda: self.previewRequested.emit(entry_id))
-        menu.addAction("定位输出文件", lambda: self.locateRequested.emit(entry_id))
-        menu.addAction("重新识别", lambda: self.retryRequested.emit(entry_id))
+        menu.addAction(tr("重新打开预览"), lambda: self.previewRequested.emit(entry_id))
+        menu.addAction(tr("定位输出文件"), lambda: self.locateRequested.emit(entry_id))
+        menu.addAction(tr("重新识别"), lambda: self.retryRequested.emit(entry_id))
         menu.addSeparator()
-        menu.addAction("删除记录", lambda: self.deleteRequested.emit(entry_id))
-        menu.addAction("删除文件及记录", lambda: self.deleteFilesRequested.emit(entry_id))
-        menu.addAction("重命名", lambda: self.renameRequested.emit(entry_id))
+        menu.addAction(tr("删除记录"), lambda: self.deleteRequested.emit(entry_id))
+        menu.addAction(tr("删除文件及记录"), lambda: self.deleteFilesRequested.emit(entry_id))
+        menu.addAction(tr("重命名"), lambda: self.renameRequested.emit(entry_id))
         return menu

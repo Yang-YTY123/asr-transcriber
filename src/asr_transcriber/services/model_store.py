@@ -23,6 +23,7 @@ from typing import Any
 from asr_transcriber.core import paths
 from asr_transcriber.core.env import hf_endpoint
 from asr_transcriber.core.errors import ModelIntegrityError
+from asr_transcriber.core.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -201,7 +202,7 @@ def verify_model(
     files = required_files(repo_id)
     status = ModelStatus(repo_id=repo_id, path=target, present=target.is_dir(), complete=False)
     if not target.is_dir():
-        status.issues.append("模型目录不存在")
+        status.issues.append(tr("模型目录不存在"))
         return status
 
     if not files:
@@ -209,7 +210,7 @@ def verify_model(
             p.name for p in target.glob("*.bin")
         )
         if not files:
-            status.issues.append("未找到模型权重文件")
+            status.issues.append(tr("未找到模型权重文件"))
             return status
 
     missing: list[str] = []
@@ -222,7 +223,7 @@ def verify_model(
             total += file.stat().st_size
     status.total_bytes = total
     if missing:
-        status.issues.append("缺少文件：" + ", ".join(missing))
+        status.issues.append(tr("缺少文件：") + ", ".join(missing))
         return status
 
     if deep:
@@ -230,11 +231,11 @@ def verify_model(
         to_hash = [target / name for name in files]
         for index, file in enumerate(to_hash):
             if progress:
-                progress(index / max(1, len(to_hash)), f"校验 {file.name}")
+                progress(index / max(1, len(to_hash)), tr("校验 {name}", name=file.name))
             expected = manifest.get(file.name, {}).get("sha256")
             actual = sha256_file(file)
             if expected and expected != actual:
-                status.issues.append(f"校验失败：{file.name}")
+                status.issues.append(tr("校验失败：{name}", name=file.name))
         if not manifest:
             _write_manifest(target, repo_id, to_hash)
 
@@ -274,10 +275,10 @@ class _PollingProgress:
                 fraction = min(0.99, downloaded / self._expected)
                 self.callback(
                     fraction,
-                    f"下载模型 {_human_gb(downloaded)} / {_human_gb(self._expected)}",
+                    tr("下载模型 {arg} / {arg2}", arg=_human_gb(downloaded), arg2=_human_gb(self._expected)),
                 )
             else:
-                self.callback(0.5, f"下载模型 {_human_gb(downloaded)}")
+                self.callback(0.5, tr("下载模型 {arg}", arg=_human_gb(downloaded)))
             self._stop.wait(1.0)
 
 
@@ -372,14 +373,14 @@ def _download_with_resume(
                         if on_bytes is not None:
                             on_bytes(written)
             if expected_size and destination.stat().st_size < expected_size:
-                raise OSError(f"下载不完整：{destination.name}")
+                raise OSError(tr("下载不完整：{name}", name=destination.name))
             return
         except (HTTPError, URLError, OSError, TimeoutError) as exc:
             last_error = exc
             wait = min(30, 3 * attempt)
             log.warning("下载 %s 失败（第 %d 次）：%s，%ds 后重试", destination.name, attempt, exc, wait)
             _time.sleep(wait)
-    raise OSError(f"下载失败：{destination.name}: {last_error}")
+    raise OSError(tr("下载失败：{name}: {last_error}", name=destination.name, last_error=last_error))
 
 
 def _download_direct(repo_id: str, target: Path, progress: ProgressCallback | None) -> None:
@@ -387,8 +388,8 @@ def _download_direct(repo_id: str, target: Path, progress: ProgressCallback | No
     files = required_files(repo_id)
     if not files:
         raise ModelIntegrityError(
-            f"未知模型仓库 {repo_id}，无法使用直链下载",
-            detail="请在 MODEL_REQUIRED_FILES 中登记该仓库的文件清单",
+            tr("未知模型仓库 {repo_id}，无法使用直链下载", repo_id=repo_id),
+            detail=tr("请在 MODEL_REQUIRED_FILES 中登记该仓库的文件清单"),
         )
 
     sizes: dict[str, int] = {}
@@ -407,12 +408,12 @@ def _download_direct(repo_id: str, target: Path, progress: ProgressCallback | No
         if expected and destination.exists() and destination.stat().st_size == expected:
             done += expected
             if progress:
-                progress(done / max(1, total), f"已存在 {name}")
+                progress(done / max(1, total), tr("已存在 {name}", name=name))
             continue
 
         def on_bytes(written: int, *, base: int = done, label: str = name) -> None:
             if progress and total > 0:
-                progress(min(0.99, (base + written) / total), f"下载 {label}")
+                progress(min(0.99, (base + written) / total), tr("下载 {label}", label=label))
 
         _download_with_resume(
             _resolve_url(repo_id, name),
@@ -423,7 +424,7 @@ def _download_direct(repo_id: str, target: Path, progress: ProgressCallback | No
         actual = destination.stat().st_size if destination.exists() else 0
         done += actual or expected
         if progress:
-            progress(min(0.99, done / max(1, total)), f"完成 {index + 1}/{len(files)}：{name}")
+            progress(min(0.99, done / max(1, total)), tr("完成 {arg}/{arg2}：{name}", arg=index + 1, arg2=len(files), name=name))
 
 
 def ensure_model(
@@ -439,13 +440,35 @@ def ensure_model(
     下载优先走 ``snapshot_download``；遇到 API 限流/网络异常时自动改用直链下载。
     """
     target = local_model_path(repo_id, model_dir)
+    local_candidate = Path(repo_id).expanduser()
+    if local_candidate.is_dir():
+        # 本地模型目录：跳过 Hugging Face 下载，只做轻量结构检查。
+        if not (local_candidate / "config.json").is_file():
+            raise ModelIntegrityError(
+                tr("本地模型目录缺少 config.json：{path}", path=local_candidate),
+                detail=str(local_candidate),
+            )
+        weights = [
+            item
+            for item in local_candidate.iterdir()
+            if item.is_file() and item.suffix.lower() in {".safetensors", ".bin", ".gguf", ".pt", ".pth"}
+        ]
+        if not weights:
+            raise ModelIntegrityError(
+                tr("本地模型目录里没有权重文件：{path}", path=local_candidate),
+                detail=str(local_candidate),
+            )
+        if progress:
+            progress(1.0, tr("使用本地模型目录"))
+        return local_candidate
+
     if is_model_downloaded(repo_id, model_dir):
         if progress:
-            progress(1.0, "模型已就绪")
+            progress(1.0, tr("模型已就绪"))
         return target
 
     if not repair:
-        raise ModelIntegrityError(f"模型 {repo_id} 未下载完成", detail=str(target))
+        raise ModelIntegrityError(tr("模型 {repo_id} 未下载完成", repo_id=repo_id), detail=str(target))
 
     # 损坏文件先删掉，避免 snapshot 认为已完整
     if target.is_dir():
@@ -463,7 +486,7 @@ def ensure_model(
     force_direct = os.environ.get("ASR_FORCE_DIRECT") == "1"
     if force_direct:
         if progress:
-            progress(0.0, "使用直链下载（ASR_FORCE_DIRECT=1）")
+            progress(0.0, tr("使用直链下载（ASR_FORCE_DIRECT=1）"))
         _download_direct(repo_id, target, progress)
     else:
         try:
@@ -478,24 +501,24 @@ def ensure_model(
                     ignore_patterns=["*.md", ".gitattributes", "*.gitkeep"],
                 )
                 if progress:
-                    progress(1.0, "下载完成，正在校验")
+                    progress(1.0, tr("下载完成，正在校验"))
         except Exception as exc:
             snapshot_error = exc
             log.warning("snapshot_download 失败（%s），改用直链下载兜底", exc)
             if progress:
-                progress(0.0, "镜像 API 限流，切换直链下载…")
+                progress(0.0, tr("镜像 API 限流，切换直链下载…"))
             try:
                 _download_direct(repo_id, target, progress)
             except Exception as direct_exc:
                 raise ModelIntegrityError(
-                    f"模型下载失败：{repo_id}",
-                    detail=f"{direct_exc}\n（snapshot: {snapshot_error}）\n镜像：{hf_endpoint()}",
+                    tr("模型下载失败：{repo_id}", repo_id=repo_id),
+                    detail=tr("{direct_exc}\n（snapshot: {snapshot_error}）\n镜像：{arg}", direct_exc=direct_exc, snapshot_error=snapshot_error, arg=hf_endpoint()),
                 ) from direct_exc
 
     status = verify_model(repo_id, model_dir, deep=True, progress=progress)
     if not status.complete:
         raise ModelIntegrityError(
-            f"模型校验失败：{repo_id}",
+            tr("模型校验失败：{repo_id}", repo_id=repo_id),
             detail="; ".join(status.issues),
         )
     log.info("模型就绪：%s（%.2f GB）", repo_id, status.total_bytes / (1024**3))

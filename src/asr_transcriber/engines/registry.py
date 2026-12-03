@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 _ADAPTERS: dict[str, type[AsrEngine]] = {}
 _SPECS: dict[str, EngineSpec] = {}
 _OVERRIDES_LOADED = False
+_INVALID_OVERRIDES: list[tuple[str, str, str]] = []
 
 BUILTIN_SPECS: tuple[EngineSpec, ...] = (
     EngineSpec(
@@ -105,10 +106,12 @@ def _load_overrides() -> None:
     for item in payload.get("engines", []):
         if not isinstance(item, dict):
             continue
+        engine_id = str(item.get("engine_id") or "")
+        display_name = str(item.get("display_name") or engine_id)
         try:
             spec = EngineSpec(
                 engine_id=str(item["engine_id"]),
-                display_name=str(item.get("display_name") or item["engine_id"]),
+                display_name=display_name,
                 family=str(item.get("family") or item.get("adapter", "")),
                 adapter=str(item["adapter"]),
                 model_id=str(item["model_id"]),
@@ -119,7 +122,27 @@ def _load_overrides() -> None:
             register_spec(spec)
             log.info("已加载自定义引擎：%s（%s）", spec.engine_id, spec.model_id)
         except (KeyError, TypeError) as exc:
+            reason = f"缺少有效配置：{exc}" if not isinstance(exc, KeyError) else "适配器未注册"
+            _INVALID_OVERRIDES.append((engine_id, display_name, reason))
             log.warning("跳过无效的自定义引擎配置 %s：%s", item, exc)
+
+
+def invalid_overrides() -> list[tuple[str, str, str]]:
+    """返回无法加载的自定义引擎（engine_id、显示名、原因），供 GUI 标出。
+
+    这些条目不会从下拉框里静默消失，而是以禁用项展示，提醒用户配置有误。
+    """
+    _ensure_loaded()
+    return list(_INVALID_OVERRIDES)
+
+
+def reload_overrides() -> None:
+    """重新读取 ``engines.local.json``（添加自定义模型后调用）。"""
+    global _OVERRIDES_LOADED
+    _INVALID_OVERRIDES.clear()
+    _SPECS.clear()
+    _OVERRIDES_LOADED = False
+    _ensure_loaded()
 
 
 def list_specs() -> list[EngineSpec]:
