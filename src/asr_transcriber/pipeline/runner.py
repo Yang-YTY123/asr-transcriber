@@ -17,6 +17,7 @@ from pathlib import Path
 
 from asr_transcriber.core import paths
 from asr_transcriber.core.errors import AudioDecodeError, TaskCancelled
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import EngineCapabilities, LanguageMode, MediaKind, Segment
 from asr_transcriber.engines.base import AsrEngine
 from asr_transcriber.pipeline import align, cleanup, decode, recognize, vad, writers
@@ -123,9 +124,9 @@ class TranscriptionPipeline:
         try:
             media = decode.probe(source)
             self._total = max(0.1, media.duration)
-            self._emit(STAGE_EXTRACT, 0.0, 0.0, "读取媒体信息")
+            self._emit(STAGE_EXTRACT, 0.0, 0.0, tr("读取媒体信息"))
             log.info(
-                "任务开始：%s（%s，%.1fs，音轨=%s，视频=%s）",
+                tr("任务开始：%s（%s，%.1fs，音轨=%s，视频=%s）"),
                 source.name,
                 media.media_kind,
                 media.duration,
@@ -134,14 +135,14 @@ class TranscriptionPipeline:
             )
 
             wav_path = self._temp_dir / "audio.wav"
-            self._emit(STAGE_EXTRACT, 0.01, 0.0, "抽取音轨")
+            self._emit(STAGE_EXTRACT, 0.01, 0.0, tr("抽取音轨"))
 
             def extract_progress(fraction: float) -> None:
                 self._emit(
                     STAGE_EXTRACT,
                     _EXTRACT_END * max(0.0, min(1.0, fraction)),
                     0.0,
-                    "抽取音轨",
+                    tr("抽取音轨"),
                 )
 
             decode.extract_audio(
@@ -152,7 +153,7 @@ class TranscriptionPipeline:
                 cancel_event=self.cancel_event,
             )
             self._check_cancel()
-            self._emit(STAGE_EXTRACT, _EXTRACT_END, 0.0, "音轨就绪")
+            self._emit(STAGE_EXTRACT, _EXTRACT_END, 0.0, tr("音轨就绪"))
 
             caps = self.engine.capabilities()
             chunks = self._plan_chunks(wav_path, media.duration, caps)
@@ -173,18 +174,18 @@ class TranscriptionPipeline:
                 ),
                 cancel_event=self.cancel_event,
             )
-            self._emit(STAGE_INFER, _INFER_END, media.duration, "识别完成")
+            self._emit(STAGE_INFER, _INFER_END, media.duration, tr("识别完成"))
             self._check_cancel()
             if not outcome.pieces:
                 from asr_transcriber.core.errors import AsrTranscriberError
 
-                raise AsrTranscriberError("没有识别到语音内容（可能是纯音乐、静音或音量过低）")
+                raise AsrTranscriberError(tr("没有识别到语音内容（可能是纯音乐、静音或音量过低）"))
 
             segments, aligner_id, estimated, notes = self._align_if_needed(outcome, language)
             segments = cleanup.clean_segments(segments)
             text = cleanup.build_text(segments)
 
-            self._emit(STAGE_WRITE, 0.95, media.duration, "写入文件")
+            self._emit(STAGE_WRITE, 0.95, media.duration, tr("写入文件"))
             cues: list[writers.Cue] = []
             if self.options.want_srt:
                 cues = writers.build_cues(segments, max_chars=self.options.max_cue_chars)
@@ -196,7 +197,7 @@ class TranscriptionPipeline:
                 cues,
                 want_srt=self.options.want_srt,
             )
-            self._emit(STAGE_WRITE, 1.0, media.duration, "完成")
+            self._emit(STAGE_WRITE, 1.0, media.duration, tr("完成"))
 
             result = PipelineResult(
                 text=text,
@@ -215,7 +216,7 @@ class TranscriptionPipeline:
                 elapsed_seconds=time.perf_counter() - started,
             )
             log.info(
-                "任务完成：%s，%d 字，耗时 %.1fs，输出=%s",
+                tr("任务完成：%s，%d 字，耗时 %.1fs，输出=%s"),
                 source.name,
                 len(text),
                 result.elapsed_seconds,
@@ -241,12 +242,12 @@ class TranscriptionPipeline:
         if limit is None or duration <= limit:
             return [SpeechSpan(0.0, duration)]
 
-        self._emit(STAGE_EXTRACT, 0.05, 0.0, "语音检测（长音频切块）")
+        self._emit(STAGE_EXTRACT, 0.05, 0.0, tr("语音检测（长音频切块）"))
         spans = vad.detect_speech(wav_path, device=self.engine.context.device)
         chunks = vad.plan_chunks(spans, duration, limit)
         if not chunks:
-            raise AudioDecodeError("未能规划出可处理的音频块")
-        self._emit(STAGE_EXTRACT, 0.05, 0.0, f"切分为 {len(chunks)} 块")
+            raise AudioDecodeError(tr("未能规划出可处理的音频块"))
+        self._emit(STAGE_EXTRACT, 0.05, 0.0, tr("切分为 {arg} 块", arg=len(chunks)))
         return chunks
 
     def _language_code(self) -> str | None:
@@ -265,7 +266,7 @@ class TranscriptionPipeline:
             log.info("引擎原生时间戳可用，跳过对齐阶段")
             return [piece.segment for piece in outcome.pieces], None, False, []
 
-        self._emit(STAGE_ALIGN, _INFER_END, self._total, "对齐打轴")
+        self._emit(STAGE_ALIGN, _INFER_END, self._total, tr("对齐打轴"))
 
         def align_progress(done: int, total: int, message: str) -> None:
             fraction = _INFER_END + (_ALIGN_END - _INFER_END) * (done / max(1, total))
@@ -278,5 +279,5 @@ class TranscriptionPipeline:
             on_progress=align_progress,
             cancel_event=self.cancel_event,
         )
-        self._emit(STAGE_ALIGN, _ALIGN_END, self._total, "对齐完成")
+        self._emit(STAGE_ALIGN, _ALIGN_END, self._total, tr("对齐完成"))
         return aligned.segments, aligned.aligner_id, aligned.estimated, aligned.notes

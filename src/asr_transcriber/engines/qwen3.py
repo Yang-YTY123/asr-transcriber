@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from asr_transcriber.core.errors import DependencyMissingError, EngineLoadError
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import AudioClip, EngineCapabilities, Segment, TranscriptResult
 from asr_transcriber.engines.base import AsrEngine, EngineProgressFn
 from asr_transcriber.services import model_store
@@ -103,7 +104,7 @@ class Qwen3Engine(AsrEngine):
             preferred_chunk_seconds=_CHUNK_SECONDS_GPU if gpu else _CHUNK_SECONDS_CPU,
             supports_word_timestamps=False,
             is_gpu_accelerated=gpu,
-            notes="无原生时间戳，需要 SRT 时自动启用对齐角色打轴。",
+            notes=tr("无原生时间戳，需要 SRT 时自动启用对齐角色打轴。"),
         )
 
     # ---- 生命周期 --------------------------------------------------------
@@ -134,7 +135,7 @@ class Qwen3Engine(AsrEngine):
             kwargs.update(self.spec.options)
 
         log.info(
-            "加载 Qwen3-ASR：%s（device=%s, dtype=%s）",
+            tr("加载 Qwen3-ASR：%s（device=%s, dtype=%s）"),
             self.spec.model_id,
             self.context.device.label,
             dtype_name,
@@ -148,11 +149,11 @@ class Qwen3Engine(AsrEngine):
                 kwargs.pop("quantization_config", None)
                 try:
                     self._model = Qwen3ASRModel.from_pretrained(str(model_path), **kwargs)
-                    self._load_failed = f"int8 量化不可用，已回退 FP32：{exc}"
+                    self._load_failed = tr("int8 量化不可用，已回退 FP32：{exc}", exc=exc)
                     return
                 except Exception as retry_exc:
-                    raise EngineLoadError("Qwen3-ASR 模型加载失败", detail=str(retry_exc)) from retry_exc
-            raise EngineLoadError("Qwen3-ASR 模型加载失败", detail=str(exc)) from exc
+                    raise EngineLoadError(tr("Qwen3-ASR 模型加载失败"), detail=str(retry_exc)) from retry_exc
+            raise EngineLoadError(tr("Qwen3-ASR 模型加载失败"), detail=str(exc)) from exc
 
     def _resolve_model_path(self):  # type: ignore[no-untyped-def]
         """从镜像下载/校验权重；首次使用会阻塞一段时间。"""
@@ -164,7 +165,7 @@ class Qwen3Engine(AsrEngine):
             )
         except Exception as exc:
             raise EngineLoadError(
-                f"模型权重不可用：{self.spec.model_id}",
+                tr("模型权重不可用：{model_id}", model_id=self.spec.model_id),
                 detail=str(exc),
             ) from exc
 
@@ -212,13 +213,13 @@ class Qwen3Engine(AsrEngine):
             kwargs["language"] = qwen_lang
 
         if progress:
-            progress(0.0, "推理中")
+            progress(0.0, tr("推理中"))
         try:
             raw = self._model.transcribe(**kwargs)
         except Exception as exc:
-            raise EngineLoadError("Qwen3-ASR 推理失败", detail=str(exc)) from exc
+            raise EngineLoadError(tr("Qwen3-ASR 推理失败"), detail=str(exc)) from exc
         if progress:
-            progress(audio.duration, "推理完成")
+            progress(audio.duration, tr("推理完成"))
 
         first = raw[0] if isinstance(raw, (list, tuple)) and raw else raw
         text = str(getattr(first, "text", "") or "").strip()

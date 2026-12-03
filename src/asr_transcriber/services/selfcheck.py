@@ -18,6 +18,7 @@ from pathlib import Path
 from asr_transcriber.core import paths
 from asr_transcriber.core.config import AppConfig
 from asr_transcriber.core.device import cuda_diagnostics
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.engines import registry
 from asr_transcriber.roles.registry import ALIGNER, role_available
 from asr_transcriber.roles.registry import get_spec as get_role_spec
@@ -81,24 +82,24 @@ def _check_ffmpeg() -> CheckResult:
             "ffmpeg",
             "ffmpeg / ffprobe",
             STATUS_FAIL,
-            f"未找到 ffmpeg：{exc}",
+            tr("未找到 ffmpeg：{exc}", exc=exc),
             repair_action="install_ffmpeg",
-            repair_label="尝试自动安装",
+            repair_label=tr("尝试自动安装"),
         )
 
 
 def _check_python() -> CheckResult:
     version = ".".join(str(part) for part in sys.version_info[:3])
     venv = sys.prefix != sys.base_prefix
-    detail = f"Python {version}（{'虚拟环境' if venv else '系统环境'}）\n解释器：{sys.executable}"
+    detail = tr("Python {version}（{arg}）\n解释器：{executable}", version=version, arg=tr('虚拟环境') if venv else tr('系统环境'), executable=sys.executable)
     if sys.version_info[:2] != (3, 12):
         return CheckResult(
             "python",
-            "Python 运行时",
+            tr("Python 运行时"),
             STATUS_WARN,
-            detail + "\n建议使用 Python 3.12（本项目的锁定版本）",
+            detail + tr("\n建议使用 Python 3.12（本项目的锁定版本）"),
         )
-    return CheckResult("python", "Python 运行时", STATUS_OK, detail)
+    return CheckResult("python", tr("Python 运行时"), STATUS_OK, detail)
 
 
 def _check_torch(config: AppConfig) -> tuple[CheckResult, dict[str, object]]:
@@ -108,21 +109,23 @@ def _check_torch(config: AppConfig) -> tuple[CheckResult, dict[str, object]]:
                 "torch",
                 "PyTorch / CUDA",
                 STATUS_FAIL,
-                "未安装 PyTorch，无法运行 Qwen3-ASR 引擎。",
+                tr("未安装 PyTorch，无法运行 Qwen3-ASR 引擎。"),
                 repair_action="install_qwen",
-                repair_label="一键安装 GPU 依赖",
+                repair_label=tr("一键安装 GPU 依赖"),
             ),
             {"torch_installed": False},
         )
 
     info = cuda_diagnostics()
     if not info.get("cuda_available"):
-        detail = (
-            f"torch {info.get('torch_version')}（CUDA 编译版本：{info.get('cuda_built')}）\n"
-            "未检测到可用 CUDA，将自动使用 CPU int8 推理——速度会明显变慢。"
+        detail = tr(
+            "torch {version}（CUDA 编译版本：{built}）\n"
+            "未检测到可用 CUDA，将自动使用 CPU int8 推理——速度会明显变慢。",
+            version=info.get("torch_version"),
+            built=info.get("cuda_built"),
         )
         if info.get("error"):
-            detail += f"\n诊断信息：{info['error']}"
+            detail += tr("\n诊断信息：{arg}", arg=info["error"])
         return (
             CheckResult(
                 "torch",
@@ -130,7 +133,7 @@ def _check_torch(config: AppConfig) -> tuple[CheckResult, dict[str, object]]:
                 STATUS_WARN,
                 detail,
                 repair_action="recheck_cuda",
-                repair_label="重新检测",
+                repair_label=tr("重新检测"),
                 data=info,
             ),
             info,
@@ -153,33 +156,33 @@ def _check_engine_deps(config: AppConfig) -> CheckResult:
     if missing:
         return CheckResult(
             "engine_deps",
-            f"引擎依赖：{spec.display_name}",
+            tr("引擎依赖：{display_name}", display_name=spec.localized_name),
             STATUS_FAIL,
-            f"缺少 Python 包：{', '.join(missing)}",
+            tr("缺少 Python 包：{arg}", arg=', '.join(missing)),
             repair_action=f"install_{spec.extra}",
-            repair_label=f"一键安装 extras[{spec.extra}]",
+            repair_label=tr("一键安装 extras[{extra}]", extra=spec.extra),
             data={"extra": spec.extra, "engine_id": engine_id},
         )
     return CheckResult(
         "engine_deps",
-        f"引擎依赖：{spec.display_name}",
+        tr("引擎依赖：{display_name}", display_name=spec.localized_name),
         STATUS_OK,
-        f"依赖齐全（extras[{spec.extra}]）",
+        tr("依赖齐全（extras[{extra}]）", extra=spec.extra),
         data={"extra": spec.extra, "engine_id": engine_id},
     )
 
 
 def _check_aligner_deps(config: AppConfig) -> CheckResult:
     if not config.srt_enabled:
-        return CheckResult("aligner_deps", "对齐器依赖", STATUS_OK, "SRT 已关闭，不需要对齐器")
+        return CheckResult("aligner_deps", tr("对齐器依赖"), STATUS_OK, tr("SRT 已关闭，不需要对齐器"))
     try:
         caps = registry.capabilities_for(config.engine_id)
         if caps.native_timestamps:
             return CheckResult(
                 "aligner_deps",
-                "对齐器依赖",
+                tr("对齐器依赖"),
                 STATUS_OK,
-                "当前引擎原生输出时间戳，不需要对齐器",
+                tr("当前引擎原生输出时间戳，不需要对齐器"),
             )
     except Exception:
         pass
@@ -187,18 +190,18 @@ def _check_aligner_deps(config: AppConfig) -> CheckResult:
     if role_available(ALIGNER, spec.role_id):
         return CheckResult(
             "aligner_deps",
-            f"对齐角色：{spec.display_name}",
+            tr("对齐角色：{display_name}", display_name=spec.localized_name),
             STATUS_OK,
-            "对齐器依赖齐全（用于给无时间戳引擎打轴）",
+            tr("对齐器依赖齐全（用于给无时间戳引擎打轴）"),
         )
     missing = [name for name in spec.required_modules if importlib.util.find_spec(name) is None]
     return CheckResult(
         "aligner_deps",
-        f"对齐角色：{spec.display_name}",
+        tr("对齐角色：{display_name}", display_name=spec.localized_name),
         STATUS_FAIL,
-        f"缺少 Python 包：{', '.join(missing)}",
+        tr("缺少 Python 包：{arg}", arg=', '.join(missing)),
         repair_action=f"install_{spec.extra}",
-        repair_label=f"一键安装 extras[{spec.extra}]",
+        repair_label=tr("一键安装 extras[{extra}]", extra=spec.extra),
         data={"extra": spec.extra},
     )
 
@@ -213,7 +216,7 @@ def _check_model(
     progress: ProgressFn | None,
 ) -> CheckResult:
     if not repo_id:
-        return CheckResult(check_id, title, STATUS_WARN, "未配置模型仓库")
+        return CheckResult(check_id, title, STATUS_WARN, tr("未配置模型仓库"))
     try:
         def on_progress(fraction: float, message: str) -> None:
             if progress:
@@ -225,21 +228,21 @@ def _check_model(
             check_id,
             title,
             STATUS_FAIL,
-            f"校验失败：{exc}",
+            tr("校验失败：{exc}", exc=exc),
             repair_action="download_models",
-            repair_label="重新下载",
+            repair_label=tr("重新下载"),
         )
     size = f"{status.total_bytes / (1024**3):.2f} GB"
     if status.ok:
-        return CheckResult(check_id, title, STATUS_OK, f"{repo_id}\n校验通过 · {size}")
-    detail = f"{repo_id}\n状态：缺文件或校验失败\n" + ("\n".join(status.issues) if status.issues else "未下载")
+        return CheckResult(check_id, title, STATUS_OK, tr("{repo_id}\n校验通过 · {size}", repo_id=repo_id, size=size))
+    detail = tr("{repo_id}\n状态：缺文件或校验失败\n", repo_id=repo_id) + ("\n".join(status.issues) if status.issues else tr("未下载"))
     return CheckResult(
         check_id,
         title,
         STATUS_FAIL,
         detail,
         repair_action="download_models",
-        repair_label="自动下载/修复",
+        repair_label=tr("自动下载/修复"),
         data={"repo_id": repo_id},
     )
 
@@ -251,15 +254,15 @@ def _check_output_dir(config: AppConfig) -> CheckResult:
         probe = target / ".asr-write-test.tmp"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink(missing_ok=True)
-        return CheckResult("output_dir", "输出目录", STATUS_OK, str(target))
+        return CheckResult("output_dir", tr("输出目录"), STATUS_OK, str(target))
     except Exception as exc:
         return CheckResult(
             "output_dir",
-            "输出目录",
+            tr("输出目录"),
             STATUS_FAIL,
-            f"无法写入：{target}\n{exc}",
+            tr("无法写入：{target}\n{exc}", target=target, exc=exc),
             repair_action="create_output_dir",
-            repair_label="重建输出目录",
+            repair_label=tr("重建输出目录"),
         )
 
 
@@ -268,11 +271,11 @@ def _check_gui() -> CheckResult:
     if missing:
         return CheckResult(
             "gui",
-            "界面组件",
+            tr("界面组件"),
             STATUS_WARN,
-            f"缺少：{', '.join(missing)}（将使用内置简化样式）",
+            tr("缺少：{arg}（将使用内置简化样式）", arg=', '.join(missing)),
         )
-    return CheckResult("gui", "界面组件", STATUS_OK, "PySide6 + qfluentwidgets 已就绪")
+    return CheckResult("gui", tr("界面组件"), STATUS_OK, tr("PySide6 + qfluentwidgets 已就绪"))
 
 
 def run_checks(
@@ -302,7 +305,7 @@ def run_checks(
         add(
             _check_model(
                 check_id="model_engine",
-                title=f"模型权重：{engine_spec.display_name}",
+                title=tr("模型权重：{display_name}", display_name=engine_spec.localized_name),
                 repo_id=engine_spec.model_id,
                 model_dir=model_dir,
                 deep=deep_models,
@@ -310,7 +313,7 @@ def run_checks(
             )
         )
     except Exception as exc:
-        add(CheckResult("model_engine", "模型权重", STATUS_WARN, f"无法解析引擎：{exc}"))
+        add(CheckResult("model_engine", tr("模型权重"), STATUS_WARN, tr("无法解析引擎：{exc}", exc=exc)))
 
     if config.srt_enabled:
         try:
@@ -319,7 +322,7 @@ def run_checks(
                 add(
                     _check_model(
                         check_id="model_aligner",
-                        title=f"模型权重：{spec.display_name}",
+                        title=tr("模型权重：{display_name}", display_name=spec.localized_name),
                         repo_id=spec.model_id,
                         model_dir=model_dir,
                         deep=deep_models,
@@ -351,10 +354,10 @@ def repair(action: str, config: AppConfig, progress: ProgressFn | None = None) -
 
         result = deps.install_extra(extra, on_output=on_output)
         if result.ok:
-            return RepairResult(True, f"extras[{extra}] 安装完成")
+            return RepairResult(True, tr("extras[{extra}] 安装完成", extra=extra))
         return RepairResult(
             False,
-            f"安装 extras[{extra}] 失败：{result.error}\n{result.output_tail[-600:]}",
+            tr("安装 extras[{extra}] 失败：{error}\n{arg}", extra=extra, error=result.error, arg=result.output_tail[-600:]),
         )
 
     if action == "download_models":
@@ -365,7 +368,7 @@ def repair(action: str, config: AppConfig, progress: ProgressFn | None = None) -
                 repos.append(get_role_spec(ALIGNER, "qwen3-forced-aligner").model_id)
 
             for repo in repos:
-                message = f"校验/下载 {repo}"
+                message = tr("校验/下载 {repo}", repo=repo)
 
                 def on_model_progress(fraction: float, text: str, repo: str = repo) -> None:
                     if progress:
@@ -374,21 +377,21 @@ def repair(action: str, config: AppConfig, progress: ProgressFn | None = None) -
                 model_store.ensure_model(repo, model_dir, progress=on_model_progress)
                 if progress:
                     progress("download", 1.0, message)
-            return RepairResult(True, "模型已就绪")
+            return RepairResult(True, tr("模型已就绪"))
         except Exception as exc:
-            return RepairResult(False, f"模型下载失败：{exc}\n{getattr(exc, 'detail', '')}")
+            return RepairResult(False, tr("模型下载失败：{exc}\n{arg}", exc=exc, arg=getattr(exc, 'detail', '')))
 
     if action == "create_output_dir":
         try:
             paths.ensure_dir(config.resolved_output_dir())
-            return RepairResult(True, f"已创建：{config.resolved_output_dir()}")
+            return RepairResult(True, tr("已创建：{arg}", arg=config.resolved_output_dir()))
         except Exception as exc:
-            return RepairResult(False, f"创建失败：{exc}")
+            return RepairResult(False, tr("创建失败：{exc}", exc=exc))
 
     if action in ("recheck", "recheck_cuda"):
-        return RepairResult(True, "重新检测完成")
+        return RepairResult(True, tr("重新检测完成"))
 
-    return RepairResult(False, f"未知修复动作：{action}")
+    return RepairResult(False, tr("未知修复动作：{action}", action=action))
 
 
 def _repair_ffmpeg(progress: ProgressFn | None) -> RepairResult:
@@ -401,7 +404,7 @@ def _repair_ffmpeg(progress: ProgressFn | None) -> RepairResult:
             "请下载 https://www.gyan.dev/ffmpeg/builds/ 解压后把 bin 目录加入 PATH，然后重新检测。",
         )
     if progress:
-        progress("install", 0.2, "正在通过 winget 安装 ffmpeg…")
+        progress("install", 0.2, tr("正在通过 winget 安装 ffmpeg…"))
     try:
         completed = subprocess.run(
             [
@@ -422,19 +425,19 @@ def _repair_ffmpeg(progress: ProgressFn | None) -> RepairResult:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except Exception as exc:
-        return RepairResult(False, f"winget 执行失败：{exc}")
+        return RepairResult(False, tr("winget 执行失败：{exc}", exc=exc))
     if completed.returncode != 0:
         return RepairResult(
             False,
-            "自动安装失败，请手动安装 ffmpeg 并加入 PATH。\n" + (completed.stdout or "")[-500:],
+            tr("自动安装失败，请手动安装 ffmpeg 并加入 PATH。\n") + (completed.stdout or "")[-500:],
         )
     from asr_transcriber.pipeline import decode
 
     try:
         decode.find_ffmpeg()
     except Exception:
-        return RepairResult(False, "安装完成但 PATH 尚未生效，请重启本程序后再检测。")
-    return RepairResult(True, "ffmpeg 安装成功")
+        return RepairResult(False, tr("安装完成但 PATH 尚未生效，请重启本程序后再检测。"))
+    return RepairResult(True, tr("ffmpeg 安装成功"))
 
 
 def summary(results: list[CheckResult]) -> str:
@@ -442,10 +445,10 @@ def summary(results: list[CheckResult]) -> str:
     failed = [r for r in results if r.status == STATUS_FAIL]
     warned = [r for r in results if r.status == STATUS_WARN]
     if failed:
-        return f"{len(failed)} 项需要修复，{len(warned)} 项提醒"
+        return tr("{arg} 项需要修复，{arg2} 项提醒", arg=len(failed), arg2=len(warned))
     if warned:
-        return f"环境可用（{len(warned)} 项提醒）"
-    return "环境检查全部通过"
+        return tr("环境可用（{arg} 项提醒）", arg=len(warned))
+    return tr("环境检查全部通过")
 
 
 def _first_line(command: list[str]) -> str:
@@ -461,4 +464,4 @@ def _first_line(command: list[str]) -> str:
         )
         return (completed.stdout or completed.stderr or "").splitlines()[0].strip()
     except Exception:
-        return "版本未知"
+        return tr("版本未知")

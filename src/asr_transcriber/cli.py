@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.list_engines:
         for spec in registry.list_specs():
             ready = "依赖就绪" if registry.engine_available(spec.engine_id) else "缺依赖"
-            print(f"{spec.engine_id:38s} {spec.display_name:34s} [{ready}] {spec.model_id}")
+            print(f"{spec.engine_id:38s} {spec.localized_name:34s} [{ready}] {spec.model_id}")
         return 0
 
     if args.self_check:
@@ -161,7 +161,7 @@ def _transcribe_one(source: Path, args: argparse.Namespace, config: AppConfig) -
         elapsed = time.perf_counter() - start
 
         print(f"完成：{source.name}")
-        print(f"  引擎：{registry.get_spec(engine_id).display_name} · 设备：{manager.device.label}")
+        print(f"  引擎：{registry.get_spec(engine_id).localized_name} · 设备：{manager.device.label}")
         print(
             f"  语言：{LANGUAGE_NAMES.get(result.language or '', result.language or '未知')}"
             f" · {len(result.text)} 字"

@@ -45,6 +45,13 @@ class EngineSpec:
     description: str = ""
     options: dict[str, object] = field(default_factory=dict)
 
+    @property
+    def localized_name(self) -> str:
+        """按当前界面语言返回展示名（引擎名本身不随语言变化，仅后缀会被翻译）。"""
+        from asr_transcriber.core.i18n import tr
+
+        return tr(self.display_name)
+
     def to_dict(self) -> dict[str, object]:
         return {
             "engine_id": self.engine_id,

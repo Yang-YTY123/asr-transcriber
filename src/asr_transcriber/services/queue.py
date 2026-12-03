@@ -12,6 +12,7 @@ from pathlib import Path
 
 from asr_transcriber.core.config import AppConfig
 from asr_transcriber.core.errors import DependencyMissingError, TaskCancelled
+from asr_transcriber.core.i18n import tr
 from asr_transcriber.core.models import TaskRecord, TaskStatus, TranscriptResult
 from asr_transcriber.engines.manager import EngineManager
 from asr_transcriber.pipeline import decode, writers
@@ -192,7 +193,7 @@ class TaskQueue:
                 aligner = self.engine_manager.get_aligner(config.aligner_id, load_progress=loader)
 
             engine = self.engine_manager.get(task.engine_id, load_progress=self._load_progress_cb(task))
-            self._message(task, "加载模型（首次使用需要下载）")
+            self._message(task, tr(tr("加载模型（首次使用需要下载）")))
             engine.load()
 
             if cancel_event.is_set():
@@ -221,7 +222,7 @@ class TaskQueue:
             with self._lock:
                 task.status = TaskStatus.CANCELLED
                 task.finished_at = time.time()
-            self._message(task, "已取消")
+            self._message(task, tr(tr("已取消")))
             self._notify_change(task)
             log.info("任务已取消：%s", task.file_name)
         except DependencyMissingError as exc:
@@ -262,7 +263,7 @@ class TaskQueue:
             entry.notes = list(result.notes)
             self.history.save()
         log.info(
-            "任务完成：%s → %s（用时 %.1fs）",
+            tr(tr("任务完成：%s → %s（用时 %.1fs）")),
             task.file_name,
             task.output_txt,
             task.elapsed_seconds,
@@ -273,7 +274,7 @@ class TaskQueue:
     def _fail(self, task: TaskRecord, exc: BaseException, extra: str | None) -> None:
         task.status = TaskStatus.FAILED
         task.finished_at = time.time()
-        message = getattr(exc, "user_message", None) or "任务失败"
+        message = getattr(exc, "user_message", None) or tr(tr("任务失败"))
         task.error = str(message)
         detail = getattr(exc, "detail", None)
         task.error_detail = str(detail) if detail else None

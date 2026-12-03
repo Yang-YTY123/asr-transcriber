@@ -6,6 +6,8 @@ import logging
 from dataclasses import dataclass
 from typing import Literal
 
+from asr_transcriber.core.i18n import tr
+
 log = logging.getLogger(__name__)
 
 DeviceKind = Literal["cuda", "cpu"]
@@ -33,7 +35,7 @@ class DeviceProfile:
 
     @property
     def slow_warning(self) -> str:
-        return "未检测到可用 CUDA GPU，已回退到 CPU 推理，速度会明显变慢。" if not self.is_gpu else ""
+        return tr("未检测到可用 CUDA GPU，已回退到 CPU 推理，速度会明显变慢。") if not self.is_gpu else ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -56,7 +58,7 @@ def detect_device(preference: str = "auto") -> DeviceProfile:
             但会在返回值里如实反映，调用方负责提示用户。
     """
     if preference == "cpu":
-        return _cpu_profile("用户强制使用 CPU")
+        return _cpu_profile(tr("用户强制使用 CPU"))
     try:
         import torch  # 延迟导入：GUI 启动时不应加载 2GB 的 torch
     except Exception as exc:  # pragma: no cover - 取决于安装状态
@@ -80,7 +82,7 @@ def detect_device(preference: str = "auto") -> DeviceProfile:
     except Exception as exc:  # pragma: no cover
         log.warning("CUDA 探测失败：%s", exc)
 
-    return _cpu_profile("CUDA 不可用")
+    return _cpu_profile(tr("CUDA 不可用"))
 
 
 def _cpu_profile(reason: str) -> DeviceProfile:

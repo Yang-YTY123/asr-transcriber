@@ -34,6 +34,13 @@ class RoleSpec:
     #: 该角色实现绑定的模型（自定义实现可留空）
     model_id: str = ""
 
+    @property
+    def localized_name(self) -> str:
+        """界面显示名（随界面语言切换）。"""
+        from asr_transcriber.core.i18n import tr
+
+        return tr(self.display_name)
+
 
 @dataclass(frozen=True)
 class AlignerCapabilities:
