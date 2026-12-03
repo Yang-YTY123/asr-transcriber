@@ -15,7 +15,11 @@ Chinese/English code-switching support, word-accurate subtitles and a model-agno
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#requirements-and-limits)
 
-![Main window: drop zone, task list, preview pane and history sidebar](docs/screenshots/main-window.png)
+| English UI | 中文界面 |
+| --- | --- |
+| ![English UI: drop zone, task list, preview pane, history sidebar](docs/screenshots/main-window-en.png) | ![主界面：拖拽区、任务列表、转录预览、历史侧栏](docs/screenshots/main-window.png) |
+
+![A running task: real processed / total time and stage progress](docs/screenshots/transcribing.png)
 
 ## What it is
 
@@ -39,6 +43,7 @@ It targets three concrete problems:
 
 | | |
 |---|---|
+| **Double-click ready** | No Python, uv or ffmpeg required: the launcher downloads everything and opens the app; only the first run waits for ~9 GB of downloads (~6 min for the runtime on a clean machine, depending on your connection) |
 | **Engine-agnostic pipeline** | decode → VAD chunking → ASR → alignment → cleanup → write; each stage is replaceable, and the GUI only talks to `capabilities()` / `transcribe()` |
 | **Qwen3-ASR by default** | 1.7B for accuracy, switch to 0.6B or faster-whisper large-v3-turbo in one click; language auto / zh / en / ja |
 | **Code-switching** | Chinese/English turns inside one sentence are preserved instead of being translated or dropped |
@@ -47,28 +52,32 @@ It targets three concrete problems:
 | **Timestamps & SRT** | Qwen3-ForcedAligner-0.6B is registered as an `aligner` role, so any engine's text can be aligned; SRT is segmented by punctuation/length/duration |
 | **History & snapshots** | Full text and SRT snapshots let you re-export after files were moved or deleted; rename, delete record, delete files |
 | **One-click self-check** | ffmpeg, torch/CUDA, extras, sha256 of weights and output folder are verified with repairs |
-| **Fully offline** | Only the initial model download touches the network; audio, text and logs stay local |
+| **Fully offline** | Transcription never goes online; only the first environment/model download touches the network (PyPI mirrors, hf-mirror). Audio, text and logs stay local |
+| **English / Chinese UI** | Follows the Windows display language on first launch (Chinese→中文, otherwise English); a header button switches any time, with one shared catalog and safe fallback |
 
 If this project helps you, a **Star** helps more people find it.
 
-## Quick start (2 minutes)
+## Double-click to run (first run downloads ~9 GB)
 
 1. **Get the code**: `git clone https://github.com/Yang-YTY123/asr-transcriber.git`, or download
    `asr-transcriber-0.1.0-source.zip` from [Releases](../../releases) and extract it.
-2. **Double-click** `启动 ASR Transcriber.bat` (or `start.bat`). It locates Python 3.12, prepares `uv`,
-   installs the pinned dependencies and opens the app; the first launch shows the self-check wizard.
+2. **Double-click** `启动 ASR Transcriber.bat` (or `start.bat`). The script prepares everything:
+   downloads uv (falling back to a mirror), lets uv fetch a private Python 3.12, downloads the PyTorch
+   CUDA runtime, installs the pinned dependencies, downloads portable ffmpeg and injects it into PATH,
+   then opens the app. No command line, no preinstalled Python or ffmpeg.
 3. **Drop a file** and wait for the row to turn green. Click it to preview, copy, open or reveal the output.
 
 > The first run downloads PyTorch and model weights (about 9 GB, mirrored by default). After that,
-> transcription is fully offline. Details and troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+> transcription is fully offline and later launches reuse the environment (usually a few seconds).
+> Details and troubleshooting: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Requirements and limits
 
 | Item | Requirement |
 |---|---|
 | OS | Windows 10/11 x64 (primary); Linux/macOS should work but is not release-tested |
-| Python | 3.12, found via the `py -3.12` launcher (the script tells you how to install it if missing) |
-| ffmpeg | Must be on `PATH`; the self-check can install it through winget |
+| Python | Not required: the launcher downloads uv, which provisions a private Python 3.12; an existing `py -3.12` is reused as a faster path |
+| ffmpeg | Not required: a portable build is downloaded to `.tools\ffmpeg` and injected into the current process PATH (no UAC, no restart); a system ffmpeg on `PATH` is preferred when present |
 | GPU | NVIDIA GPU, 8 GB VRAM recommended (validated on a 12 GB RTX 5070 Ti Laptop). No CUDA Toolkit needed — the cu128 PyTorch wheels bundle the runtime |
 | CPU fallback | Automatic int8 CPU mode when no GPU is available; works but is markedly slower (around real time or slower) and the UI warns you |
 | Disk | ~9–10 GB for dependencies and weights; 15 GB headroom recommended |
@@ -176,14 +185,33 @@ New family: implement `capabilities()` and `transcribe()` on an `AsrEngine` subc
 `EngineSpec`. Pipeline, GUI, history and SRT pick it up automatically — see
 `src/asr_transcriber/engines/faster_whisper.py` for a complete example.
 
+## UI language
+
+- **First launch**: a Simplified/Traditional Chinese Windows system gets the Chinese UI; everything else gets English. The choice is persisted and no longer follows later system changes.
+- **Switch anytime**: the header button always shows the *target* language — `切换为中文` in the English UI and `Switch to English` in the Chinese UI. Switching rebuilds the widgets in place: no restart, and running/queued tasks are untouched.
+- **One catalog**: English strings live in [`src/asr_transcriber/locales/en.json`](src/asr_transcriber/locales/en.json); Chinese originals are the keys. Missing entries fall back to Chinese with a warning instead of crashing or rendering blank.
+- **Re-detect**: delete `%APPDATA%\asr-transcriber\config.json` (or use a new machine) and the next launch follows the system language again.
+
+## Using models outside the list
+
+The **Add model** button next to the engine dropdown accepts:
+
+1. **A Hugging Face repo ID** such as `Qwen/Qwen3-ASR-0.6B` — downloaded through the configured `HF_ENDPOINT` (hf-mirror by default);
+2. **A local model folder** containing `config.json` and weights — loaded directly, no download.
+
+The model must belong to a supported adapter family (Qwen3-ASR or faster-whisper). The dialog validates the repo/folder structure; on success the model appears in the dropdown immediately (no restart) and is written to `%APPDATA%\asr-transcriber\engines.local.json`. Missing dependencies go through the existing extras prompt; a brand-new architecture is rejected with “needs a new adapter” instead of failing silently. Hand-edited broken entries stay visible in the dropdown as “invalid config: reason” (disabled) rather than disappearing.
+
 ## Quality
 
-- Tests: **54 passed, 2 skipped** (`pytest -m "not gpu and not slow and not gui"`), covering pipeline,
+- Tests: **62 passed, 2 skipped** (`pytest -m "not gpu and not slow and not gui"`), covering pipeline,
   VAD chunk planning, cleanup, SRT, history, output renaming and engine-family extension; GUI smoke 2 passed.
 - Real-model end-to-end (30 s chunks, RTX 5070 Ti Laptop): audio CER **1.58%**, key content 22/22, RTF 0.390;
   video CER 2.53%, 20/22, RTF 0.289; SRT 11 cues, monotonic and inside the media duration.
 - Progress evidence on a 3:45 video: after ~35 s of decode/chunking/model load, progress advances every
   4–12 s until 90%, then align/write to 100%. Reports live in [docs/testing/](docs/testing/).
+- Clean-machine bootstrap (no Python/uv/ffmpeg, minimal PATH): runtime ready in **362.2 s** (uv 16.3s,
+  Python 105.4s, PyTorch 213.8s, other deps 8.6s, portable ffmpeg 4.6s, preflight 13.3s); see
+  [docs/testing/bootstrap-bare.md](docs/testing/bootstrap-bare.md).
 
 ## Privacy
 

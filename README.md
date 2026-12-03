@@ -14,7 +14,11 @@
 [![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4.svg)](#系统要求与限制)
 
-![主界面：拖拽区、任务列表、转录预览与历史侧栏](docs/screenshots/main-window.png)
+| 中文界面 | English UI |
+| --- | --- |
+| ![主界面：拖拽区、任务列表、转录预览、历史侧栏](docs/screenshots/main-window.png) | ![English UI: drop zone, task list, preview pane, history sidebar](docs/screenshots/main-window-en.png) |
+
+![转录中的任务行：真实"已处理 / 总时长"与分阶段进度](docs/screenshots/transcribing.png)
 
 ## 这是什么
 
@@ -28,13 +32,15 @@ ASR Transcriber 是一个"傻瓜化"的离线转录桌面应用。把 `mp4 / mkv
   表现明显好于通用 Whisper 方案；识别的数字、日期、金额、电话号码会按口语习惯写成中文数字。
 - **模型迭代不再重写框架**：管道、GUI、进度、历史、SRT 全部与模型无关，换引擎只改一行配置；
   新模型只要属于已支持的家族，零代码接入。
-- **把"装环境"这件事从用户手里拿走**：双击启动脚本，自动创建虚拟环境、安装依赖、检测显卡、
-  校验并下载模型，首次自检向导把 ffmpeg、CUDA、权重完整性逐项检查并给出一键修复。
+- **把"装环境"这件事从用户手里拿走**：双击启动脚本后自动下载 uv、准备独立的 Python 3.12、
+  下载便携 ffmpeg 与 PyTorch、安装依赖并打开界面——系统里不需要预先装任何运行时，全程不用命令行。
+  首次自检向导把 ffmpeg、CUDA、权重完整性逐项检查并给出一键修复。
 
 ## 核心特性
 
 | | |
 |---|---|
+| **双击即用** | 不需要预装 Python、uv 或 ffmpeg：启动脚本自动下载全部环境并打开界面，只有第一次需要等待约 9 GB 下载（实测裸机约 6 分钟准备运行时，取决于网速） |
 | **引擎无关的管道** | 抽轨 → VAD 切块 → 识别 → 对齐 → 清洗 → 写盘，每个阶段独立可替换；GUI 只依赖 `capabilities()` 与 `transcribe()` 两个接口 |
 | **默认 Qwen3-ASR** | 1.7B 精度优先，也可一键切到 0.6B 或 faster-whisper large-v3-turbo；语言 auto / 中 / 英 / 日 |
 | **中英日混说** | 一句里中英切换不会被强行翻译或丢弃，英文术语、API 名、人名保持原样 |
@@ -43,28 +49,31 @@ ASR Transcriber 是一个"傻瓜化"的离线转录桌面应用。把 `mp4 / mkv
 | **时间轴与 SRT** | Qwen3-ForcedAligner-0.6B 按角色注册，给任意文本打轴；SRT 按标点/长度/时长切分，可直接导入剪辑软件 |
 | **历史与快照** | 历史记录保存全文与 SRT 快照，输出文件被移走/删除也能一键重新导出；支持重命名、删除记录、删除文件 |
 | **一键自检** | 首次启动检查 ffmpeg、torch/CUDA、依赖、权重 sha256、输出目录，缺什么补什么 |
-| **完全离线** | 转写不联网；只有首次下载模型会访问 hf-mirror，日志、历史、输出都留在本机 |
+| **完全离线** | 转写不联网；只有首次准备环境与模型时需要联网（PyPI 镜像、hf-mirror），之后完全离线，日志、历史、输出都留在本机 |
+| **中英双语界面** | 首次启动跟随 Windows 显示语言（中文系统→中文，其余→英文）；标题栏按钮随时切换，所有文案走同一份语言资源，漏配自动回退 |
 
 如果这个项目帮到了你，点个 **Star** 让更多人看到它。
 
-## 2 分钟跑起来
+## 双击跑起来（第一次约 9 GB 下载）
 
 1. **拿到代码**：`git clone https://github.com/Yang-YTY123/asr-transcriber.git`，或从
    [Releases](../../releases) 下载 `asr-transcriber-0.1.0-source.zip` 解压。
-2. **双击启动**：双击 `启动 ASR Transcriber.bat`（或 `start.bat`）。脚本会自动找 Python 3.12、准备
-   `uv` 环境、安装依赖并打开界面；首次启动会弹出环境自检，按提示一键修复即可。
+2. **双击启动**：双击 `启动 ASR Transcriber.bat`（或 `start.bat`）。脚本会自动完成全部环境准备：
+   下载 uv（GitHub 直连失败会走镜像）→ 用 uv 准备独立 Python 3.12 → 下载 PyTorch CUDA 运行时 →
+   安装其余依赖 → 下载便携 ffmpeg 并注入 PATH → 打开界面。全程无需命令行、无需预装 Python 或 ffmpeg。
 3. **拖文件**：把音频或视频拖进窗口，等任务变绿，点一下就能预览、复制、打开文件或定位目录。
 
 > 首次运行需要下载 PyTorch 与模型（合计约 9 GB，已默认走国内镜像）。这一步取决于网速，
-> 之后转写完全离线。更细的安装、代理与排障说明见 [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)。
+> 之后转写完全离线；第二次启动会直接复用环境（通常几秒）。更细的安装、代理与排障说明见
+> [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)。
 
 ## 系统要求与限制
 
 | 项目 | 要求 |
 |---|---|
 | 系统 | Windows 10 / 11 64 位（主力支持）；Linux/macOS 理论可跑，但未做发布验证 |
-| Python | 3.12（脚本通过 `py -3.12` 定位，缺失时会提示安装命令） |
-| ffmpeg | 需要在 `PATH` 中；自检可一键用 winget 安装 |
+| Python | 无需预装：启动脚本会下载 uv，由 uv 准备独立的 Python 3.12；系统已有 `py -3.12` 时直接复用（更快） |
+| ffmpeg | 无需预装：脚本自动下载便携版到 `.tools\ffmpeg` 并注入当前进程 PATH，不弹 UAC、不用重启；系统 PATH 里已有 ffmpeg 时优先使用 |
 | GPU | NVIDIA 显卡，建议 8 GB 显存以上（RTX 5070 Ti Laptop 12 GB 实测）；无需安装 CUDA Toolkit，PyTorch cu128 自带运行时 |
 | CPU 回退 | 无显卡自动切 int8 CPU 模式，可用但明显更慢（约等于或慢于音频实时长度），并会在界面提示 |
 | 磁盘 | 依赖 + 模型约 9–10 GB；建议预留 15 GB |
@@ -143,6 +152,10 @@ uv run ruff check src tests scripts
 
 只准备环境不启动界面：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap.ps1 -NoLaunch`。
 
+> `qwen` extra 里的 `transformers==4.57.6` 是 `qwen-asr 0.0.6` 的硬性依赖：它的模型加载与
+> 生成接口依赖该版本的内部 API，放宽版本会在 `from_pretrained`/`generate` 阶段报错。升级
+> `qwen-asr` 时需要同步调整这个锁；`whisper` extra 不依赖 transformers。
+
 ### 新增一个引擎
 
 方式一（零代码）：在同族型号间切换，编辑 `%APPDATA%\asr-transcriber\engines.local.json`：
@@ -160,14 +173,36 @@ uv run ruff check src tests scripts
 管道、GUI、历史、SRT 自动适配。完整示例见 [README 的扩展指南](docs/ARCHITECTURE.md#扩展引擎) 与
 `src/asr_transcriber/engines/faster_whisper.py`。
 
+## 界面语言
+
+- **首次启动**：简体/繁体中文系统 → 中文界面，其他语言 → English；判定结果写入配置，之后不再跟随系统变化。
+- **随时切换**：标题栏按钮始终显示目标语言——英文界面显示「切换为中文」，中文界面显示 `Switch to English`。切换是原地重建界面，不重启进程，也不影响正在运行/排队的任务。
+- **资源化**：英文文案集中在 [`src/asr_transcriber/locales/en.json`](src/asr_transcriber/locales/en.json)，代码里以中文原文作为 key；缺翻译时回退中文并记录 warning，不会崩溃或出现空白。
+- **重新判定**：删除 `%APPDATA%\asr-transcriber\config.json`（或换一台机器）后，下次启动会重新按系统语言选择。
+
+## 使用列表之外的模型
+
+引擎下拉框旁的「添加模型」支持两种来源：
+
+1. **Hugging Face 仓库 ID**：例如 `Qwen/Qwen3-ASR-0.6B`，沿用配置里的 `HF_ENDPOINT`（默认 hf-mirror）下载；
+2. **本地模型目录**：选择已下载的模型目录（需含 `config.json` 与权重文件），加载时跳过下载。
+
+前提是该模型属于已注册适配器家族（Qwen3-ASR 系列或 faster-whisper 系列）。添加时会校验仓库/目录结构：
+成功后立即出现在引擎下拉框（无需重启），并写入 `%APPDATA%\asr-transcriber\engines.local.json`；缺依赖会走现有的 extras 补装提示。
+全新架构（没有对应适配器）会明确提示“需要扩展适配器”，不会静默失败；手改配置写错的条目会以
+「配置无效：原因」保留在下拉框中（禁用），而不是消失。
+
 ## 自测与质量
 
-- 单元/集成测试：**54 passed, 2 skipped**（`pytest -m "not gpu and not slow and not gui"`），覆盖管道、
+- 单元/集成测试：**62 passed, 2 skipped**（`pytest -m "not gpu and not slow and not gui"`），覆盖管道、
   VAD 切块、清洗、SRT、历史、输出重命名、引擎家族扩展；GUI 冒烟 2 passed。
 - 真实模型端到端（30 秒切片，RTX 5070 Ti Laptop）：音频 CER **1.58%**、关键内容 22/22、RTF 0.390；
   视频 CER 2.53%、20/22、RTF 0.289；SRT 11 条、时间轴单调且落在音频时长内。
 - 3 分 45 秒视频的进度取证：抽轨/切块/加载约 35 秒后，转录每 4–12 秒真实前进一次，直到 90% 对齐、
   95% 写盘、100% 完成。报告与产物在 [docs/testing/](docs/testing/)。
+- 裸机自举实测（无 Python / uv / ffmpeg，最小 PATH）：准备运行时 **362.2 秒**（uv 16.3s、Python 105.4s、
+  PyTorch 213.8s、其余依赖 8.6s、便携 ffmpeg 4.6s、预检 13.3s），详见
+  [docs/testing/bootstrap-bare.md](docs/testing/bootstrap-bare.md)。
 
 ## 隐私
 

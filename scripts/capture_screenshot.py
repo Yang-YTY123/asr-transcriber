@@ -93,9 +93,18 @@ def main() -> int:
     config = AppConfig()
     config.first_run_done = True
     config.theme = "dark"
+
+    from asr_transcriber.core import i18n
+    from asr_transcriber.core.i18n import tr
+
+    shot_language = os.environ.get("ASR_SHOT_LANG", "zh").strip().lower()
+    i18n.set_language("en" if shot_language.startswith("en") else "zh")
+    config.ui_language = i18n.language()
+
     # 截图使用真实的默认输出目录（Documents 下），避免展示临时路径
     os.environ.pop("ASR_TRANSCRIBER_OUTPUT_DIR", None)
     config.output_dir = str(paths.default_output_dir())
+
     window = MainWindow(config)
     window.resize(1280, 820)
     window.show()
@@ -108,8 +117,9 @@ def main() -> int:
     except Exception:  # pragma: no cover - 截图脚本的展示兜底
         pass
 
+    english = i18n.language() == "en"
     completed = _task(
-        "产品周会-2026-12-02.mp4",
+        "Product-Sync-2026-12-02.mp4" if english else "产品周会-2026-12-02.mp4",
         TaskStatus.COMPLETED,
         text=SAMPLE_TEXT,
         duration=62.0,
@@ -118,7 +128,7 @@ def main() -> int:
         minutes_ago=6,
     )
     transcribing = _task(
-        "访谈录音-张工.m4a",
+        "Interview-Zhang.m4a" if english else "访谈录音-张工.m4a",
         TaskStatus.TRANSCRIBING,
         media_kind="audio",
         duration=754.0,
@@ -127,7 +137,7 @@ def main() -> int:
         minutes_ago=1,
     )
     queued = _task(
-        "英文课程-Week12.mp3",
+        "English-Course-Week12.mp3" if english else "英文课程-Week12.mp3",
         TaskStatus.QUEUED,
         media_kind="audio",
         duration=1830.0,
@@ -135,9 +145,9 @@ def main() -> int:
         minutes_ago=0,
     )
     failed = _task(
-        "损坏的录像.mkv",
+        "Broken-Recording.mkv" if english else "损坏的录像.mkv",
         TaskStatus.FAILED,
-        error="抽取音轨失败（文件可能没有可解码的音轨）",
+        error=tr("抽取音轨失败（文件可能没有可解码的音轨）"),
         duration=0.0,
         minutes_ago=4,
     )
@@ -157,7 +167,7 @@ def main() -> int:
 
     out_dir = ROOT / "docs" / "screenshots"
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "main-window.png"
+    target = out_dir / ("main-window-en.png" if i18n.language() == "en" else "main-window.png")
     pixmap = window.grab()
     pixmap.save(str(target), "PNG")
     print(f"已保存截图：{target}（{pixmap.width()}x{pixmap.height()}）")
