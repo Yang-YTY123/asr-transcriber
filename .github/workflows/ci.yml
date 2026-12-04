@@ -27,6 +27,13 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
+      # uv.lock 里记录的是清华镜像的下载 URL（国内开发提速用）。GitHub runner
+      # 访问该镜像偶发超时（见 run #14 第一次尝试），所以 CI 只把锁定文件里的
+      # 下载 URL 换回 PyPI 的规范地址，registry 字段保持不变，不动版本解析。
+      - name: Point locked downloads at canonical PyPI
+        shell: bash
+        run: sed -i 's#https://pypi.tuna.tsinghua.edu.cn/packages#https://files.pythonhosted.org/packages#g' uv.lock
+
       - name: Install dependencies (base + dev, no GPU extras)
         run: uv sync --python 3.12 --default-index https://pypi.org/simple --extra dev
 
@@ -65,7 +72,10 @@ jobs:
         with:
           version: "latest"
       - name: Sync dependencies
-        run: uv sync --python 3.12 --default-index https://pypi.org/simple
+        shell: bash
+        run: |
+          sed -i 's#https://pypi.tuna.tsinghua.edu.cn/packages#https://files.pythonhosted.org/packages#g' uv.lock
+          uv sync --python 3.12 --default-index https://pypi.org/simple
       - name: Install ffmpeg
         run: choco install ffmpeg -y --no-progress
       - name: CLI help / engine list
