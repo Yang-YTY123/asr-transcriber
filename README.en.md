@@ -6,6 +6,8 @@
 Windows — one-click switch between the two engines, strong Chinese/English code-switching, accurate
 subtitles and a model-agnostic pipeline.
 
+**Project site:** <https://yang-yty123.github.io/asr-transcriber/?lang=en>
+
 > **The download is only ~1 MB — that is the complete package, not a partial upload.** It ships the
 > source and launcher scripts only: small and quick to download even on a slow connection. Python,
 > PyTorch and model weights are fetched automatically on first double-click (~9 GB, one time), with no
