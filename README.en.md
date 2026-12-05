@@ -46,6 +46,14 @@ It targets three concrete problems:
   dependencies, detects the GPU, verifies model checksums and opens a first-run self-check with one-click
   fixes for ffmpeg, CUDA/torch, missing packages and corrupt weights.
 
+## Looking for something like this?
+
+If any of these sounds familiar, this project is probably for you:
+
+- Looking for an offline Whisper GUI that runs locally on Windows?
+- Tired of uploading recordings to the cloud just to get a transcript?
+- Want automatic subtitles for a video without learning ffmpeg first?
+
 ## Features
 
 | | |
